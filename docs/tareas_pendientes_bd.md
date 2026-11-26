@@ -63,17 +63,17 @@
 
 Incluir los triggers en el script SQL único, con, como mínimo:
 
-- [ ] `trg_usuarios_after_insert`: crear automáticamente la fila en `notificaciones_config` para usuarios nuevos (especialmente pacientes), con valores por defecto.
-- [ ] `trg_pacientes_before_insert`: validar que el `id_usuario` tenga rol `paciente`.
-- [ ] `trg_medicos_before_insert`: validar que el `id_usuario` tenga rol `medico`.
-- [ ] `trg_horarios_before_insert` / `trg_horarios_before_update`: validar `hora_inicio < hora_fin`; exigir `dia_semana` en horarios regulares y `fecha` en excepciones; impedir rangos inválidos.
-- [ ] `trg_citas_before_insert`: validación de defensa en profundidad (fecha futura, anticipación mínima, horario del médico, excepción, choque de médico y choque de paciente).
-- [ ] `trg_citas_before_update`: validar transiciones de estado permitidas y evitar cambios directos que salten las reglas del negocio.
-- [ ] `trg_citas_before_delete`: impedir borrar citas con historial o registrar la eliminación en una tabla de auditoría.
-- [ ] `trg_usuarios_before_update`: impedir desactivar o cambiar el rol del último administrador activo.
-- [ ] Mantener el registro del historial en los procedimientos que cambian el estado; no crear `trg_citas_after_update`.
-- [ ] Asegurar que el backend invoque esos procedimientos para todo cambio de estado y no haga `UPDATE` directo sobre `citas.estado`, para que no se omitan registros.
-- [ ] Verificar en las pruebas que cada cambio autorizado genere exactamente una fila en `citas_historial` con el usuario responsable.
+- [X] `trg_usuarios_after_insert`: crear automáticamente la fila en `notificaciones_config` para usuarios nuevos (especialmente pacientes), con valores por defecto.
+- [N] `trg_pacientes_before_insert`: validar que el `id_usuario` tenga rol `paciente`.
+- [N] `trg_medicos_before_insert`: validar que el `id_usuario` tenga rol `medico`.
+- [X] `trg_horarios_before_insert` / `trg_horarios_before_update`: validar `hora_inicio < hora_fin`; exigir `dia_semana` en horarios regulares y `fecha` en excepciones; impedir rangos inválidos.
+- [N] `trg_citas_before_insert`: validación de defensa en profundidad (fecha futura, anticipación mínima, horario del médico, excepción, choque de médico y choque de paciente).
+- [X] `trg_citas_before_update`: validar transiciones de estado permitidas y evitar cambios directos que salten las reglas del negocio, NO PERMITIR CAMBIAR DURANTE 24H.
+- [E] `trg_citas_before_delete`: impedir borrar citas con historial o registrar la eliminación en una tabla de auditoría.
+- [X] `trg_usuarios_before_update`: impedir desactivar o cambiar el rol del último administrador activo.
+- [T] Mantener el registro del historial en los procedimientos que cambian el estado; no crear `trg_citas_after_update`.
+- [T] Asegurar que el backend invoque esos procedimientos para todo cambio de estado y no haga `UPDATE` directo sobre `citas.estado`, para que no se omitan registros.
+- [T] Verificar en las pruebas que cada cambio autorizado genere exactamente una fila en `citas_historial` con el usuario responsable.
 
 ### 3.3 Datos iniciales completos y coherentes
 
