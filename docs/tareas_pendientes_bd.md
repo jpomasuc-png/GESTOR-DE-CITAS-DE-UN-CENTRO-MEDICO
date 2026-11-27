@@ -1,7 +1,7 @@
 # Tareas pendientes — Script de creación de la base de datos MySQL
 
 **Proyecto:** Gestor de Citas de un Centro Médico (`sistema_citas`)
-**Fecha de revisión:** 13/11/2026
+**Fecha de revisión:** 27/11/2026
 **Motor verificado:** MariaDB 10.4.32 (XAMPP)
 **Alcance:** un único script SQL con estructura, restricciones, datos, funciones, procedimientos almacenados, vistas y triggers. Sin eventos programados ni almacenamiento de notificaciones enviadas.
 
@@ -9,23 +9,23 @@
 
 ## 1. Estado actual verificado
 
-### Ya existe y está cargado en la base
+### Estado del instalador consolidado
 
-- 8 tablas: `usuarios`, `pacientes`, `medicos`, `especialidades`, `horarios_medicos`, `citas`, `notificaciones_config`, `citas_historial`.
+- 9 tablas: `usuarios`, `password_reset_tokens`, `pacientes`, `medicos`, `especialidades`, `horarios_medicos`, `citas`, `notificaciones_config`, `citas_historial`.
 - 5 funciones: `fn_calcular_edad`, `fn_validar_anticipacion_24h`, `fn_obtener_perfil_paciente_json`, `fn_obtener_perfil_medico_json`, `fn_obtener_tasa_completacion`.
 - 22 procedimientos almacenados (`sp_registrar_cita`, `sp_cancelar_cita`, `sp_reprogramar_cita`, etc.).
 - 7 vistas: `vw_agenda_paciente`, `vw_agenda_medico`, `vw_medicos_horarios`, `vw_recordatorios_pendientes`, `vw_reporte_general_citas`, `vw_vista_medico_pacientes`, `vw_vista_admin_medicosypacientes`.
 - Scripts separados: `01_esquema.sql`, `02_funciones.sql`, `03_procedimientos.sql`, `04_vistas.sql`, `05_transactions.sql` y pruebas en `database/tests/`.
 - Pruebas de procedimientos, funciones, vistas y transacciones documentadas en el README.
+- La base local `sistema_citas` recibió la migración aditiva de tokens y pasó el verificador sin perder los datos demo.
 
 ### Faltantes principales
 
 - **0 triggers** en toda la base.
 - **0 eventos** programados.
-- **No existe el script único de entrega**; actualmente la instalación depende de ejecutar varios archivos modulares.
-- **No existe un flujo real de recuperación de contraseña**; el procedimiento actual siempre lanza error. Se decidió identificar la cuenta por correo y actualizar su contraseña en `usuarios`, pendiente implementar el flujo con verificación de identidad.
+- **El instalador consolidado existe** en `database/sistema_citas_completo.sql`; para instalaciones existentes, la migración aditiva de tokens evita reiniciar la base.
+- **El flujo de recuperación de contraseña ya está implementado** con tokens de un solo uso, caducidad y envío SMTP configurable; requiere completar la configuración local del servidor de correo.
 - **No hay tabla de notificaciones enviadas** ni historial de recordatorios.
-- **Los datos de prueba están desactualizados** (fechas de octubre 2026 ya pasadas) y la base actual contiene residuos de pruebas (5 citas en lugar de las 3 del esquema).
 - **No hay diccionario de datos, diagrama ER ni inventario de objetos** como documentación de entrega.
 
 ---
@@ -47,13 +47,14 @@
 - [x] Crear `database/sistema_citas_completo.sql` que incluya, en orden:
   - [x] `DROP DATABASE IF EXISTS` / `CREATE DATABASE` con `utf8mb4` y `utf8mb4_unicode_ci`.
   - [x] `SET NAMES utf8mb4`, `SET time_zone`, `SET sql_mode` y `FOREIGN_KEY_CHECKS = 0/1`.
-  - [x] Creación de las 8 tablas con PK, FK, `UNIQUE`, `CHECK` e índices.
+  - [x] Creación de las 9 tablas con PK, FK, `UNIQUE`, `CHECK` e índices.
   - [x] Datos iniciales (especialidades, usuarios demo, pacientes, médicos, horarios, citas, historial y configuración de notificaciones).
   - [x] Funciones.
   - [x] Procedimientos almacenados.
   - [x] Vistas.
-  - [] Triggers.
+  - [ ] Triggers.
   - [x] Bloque final de verificación con conteo de objetos.
+- [x] Crear `database/07_migracion_tokens_recuperacion.sql` para añadir la tabla de tokens sin borrar datos en instalaciones existentes.
 - [x] Entregar la instalación en un solo archivo SQL; los archivos modulares existentes no forman parte del flujo requerido de instalación.
 - [x] Verificar que el script se ejecute **desde cero** sin errores y que pueda volver a ejecutarse sin fallar.
 - [x] Separar claramente “instalación limpia” de “reinicio destructivo”: advertir en el encabezado que `DROP DATABASE` borra todo.
@@ -61,50 +62,55 @@
 
 ### 3.2 Triggers (actualmente no existe ninguno)
 
-Incluir los triggers en el script SQL único, con, como mínimo:
+Incluir los triggers en el script SQL único, con, como mínimo. La verificación
+en MariaDB 10.4 encontró 0 triggers en el instalador consolidado; las cinco
+definiciones intentadas en `database/06_triggers.sql` no son ejecutables, por
+lo que las tareas marcadas previamente con `X` vuelven a quedar pendientes:
 
 - [ ] `trg_usuarios_after_insert`: crear automáticamente la fila en `notificaciones_config` para usuarios nuevos (especialmente pacientes), con valores por defecto.
-- [ ] `trg_pacientes_before_insert`: validar que el `id_usuario` tenga rol `paciente`.
-- [ ] `trg_medicos_before_insert`: validar que el `id_usuario` tenga rol `medico`.
+- [N] `trg_pacientes_before_insert`: validar que el `id_usuario` tenga rol `paciente`.
+- [N] `trg_medicos_before_insert`: validar que el `id_usuario` tenga rol `medico`.
 - [ ] `trg_horarios_before_insert` / `trg_horarios_before_update`: validar `hora_inicio < hora_fin`; exigir `dia_semana` en horarios regulares y `fecha` en excepciones; impedir rangos inválidos.
-- [ ] `trg_citas_before_insert`: validación de defensa en profundidad (fecha futura, anticipación mínima, horario del médico, excepción, choque de médico y choque de paciente).
-- [ ] `trg_citas_before_update`: validar transiciones de estado permitidas y evitar cambios directos que salten las reglas del negocio.
-- [ ] `trg_citas_before_delete`: impedir borrar citas con historial o registrar la eliminación en una tabla de auditoría.
+- [N] `trg_citas_before_insert`: validación de defensa en profundidad (fecha futura, anticipación mínima, horario del médico, excepción, choque de médico y choque de paciente).
+- [ ] `trg_citas_before_update`: validar transiciones de estado permitidas y evitar cambios directos que salten las reglas del negocio, NO PERMITIR CAMBIAR DURANTE 24H.
+- [E] `trg_citas_before_delete`: impedir borrar citas con historial o registrar la eliminación en una tabla de auditoría.
 - [ ] `trg_usuarios_before_update`: impedir desactivar o cambiar el rol del último administrador activo.
-- [ ] Mantener el registro del historial en los procedimientos que cambian el estado; no crear `trg_citas_after_update`.
-- [ ] Asegurar que el backend invoque esos procedimientos para todo cambio de estado y no haga `UPDATE` directo sobre `citas.estado`, para que no se omitan registros.
-- [ ] Verificar en las pruebas que cada cambio autorizado genere exactamente una fila en `citas_historial` con el usuario responsable.
+- [T] Mantener el registro del historial en los procedimientos que cambian el estado; no crear `trg_citas_after_update`.
+- [T] Asegurar que el backend invoque esos procedimientos para todo cambio de estado y no haga `UPDATE` directo sobre `citas.estado`, para que no se omitan registros.
+- [T] Verificar en las pruebas que cada cambio autorizado genere exactamente una fila en `citas_historial` con el usuario responsable.
 
 ### 3.3 Datos iniciales completos y coherentes
 
-- [ ] Reemplazar las fechas fijas de octubre 2026 por fechas relativas, por ejemplo `DATE_ADD(CURDATE(), INTERVAL 7 DAY)`, para que la demo siempre tenga citas próximas.
-- [ ] Incluir ejemplos de todos los estados: `programada`, `confirmada`, `en_curso`, `completada`, `cancelada`, `reprogramada` y `no_asistio`.
-- [ ] Insertar historial coherente para las citas que ya nacen completadas, canceladas o reprogramadas.
-- [ ] Crear `notificaciones_config` para **todos** los pacientes (hoy falta María Fernández, usuario 6).
-- [ ] Agregar al menos una excepción de horario (`tipo = 'excepcion'`) de ejemplo.
-- [ ] Agregar al esquema del médico la duración de consulta definida por el administrador al registrar al médico y usarla para generar slots disponibles.
-- [ ] Asociar un consultorio a cada médico y permitir registrar ese dato al crear el médico.
-- [ ] Agregar más especialidades y médicos si se necesita cubrir el catálogo de la interfaz (hoy solo 4 especialidades y 2 médicos).
-- [ ] Incluir casos de prueba útiles: un usuario inactivo, una cita cancelada, una cita reprogramada y una cita en curso.
-- [ ] Documentar las credenciales demo. El hash actual corresponde a la contraseña `password`; indicarlo explícitamente o cambiarlo por una contraseña segura de demo.
-- [ ] Limpiar los residuos de pruebas de la base actual y dejar la base en el estado exacto que produce el script.
+- [x] Reemplazar las fechas fijas de octubre 2026 por fechas relativas a `CURDATE()` que caen en días de atención.
+- [x] Incluir ejemplos de todos los estados: `programada`, `confirmada`, `en_curso`, `completada`, `cancelada`, `reprogramada` y `no_asistio`.
+- [x] Insertar historial coherente para las citas completadas, canceladas, reprogramadas y con inasistencia.
+- [x] Crear `notificaciones_config` para todos los usuarios, incluidos todos los pacientes.
+- [x] Agregar una excepción de horario (`tipo = 'excepcion'`) de ejemplo en una fecha dinámica.
+- [x] Agregar al médico la duración de consulta y generar slots disponibles con esa duración, excluyendo reservas y excepciones.
+- [x] Asociar un consultorio a cada médico y permitir registrar consultorio y duración al crear un médico.
+- [x] Agregar Ginecología y médicos de las especialidades que muestra el catálogo de la interfaz.
+- [x] Incluir en los datos demo un usuario inactivo, una cita cancelada, una reprogramada y una en curso.
+- [x] Documentar las credenciales demo. El hash incluido corresponde a `password`; se advierte que es solo para desarrollo.
+- [x] Limpiar los residuos de pruebas de la base actual y dejar la base en el estado exacto que produce el script.
 
 ### 3.4 Recuperación de contraseña
 
-- [ ] Implementar la recuperación identificando la cuenta por correo y actualizando `usuarios.password_hash` (sin guardar nunca la contraseña en texto plano).
-- [ ] Verificar la identidad mediante un código o enlace de un solo uso gestionado por el backend antes de permitir el cambio; conocer el correo por sí solo no autoriza el restablecimiento.
-- [ ] Reemplazar el procedimiento actual que siempre falla por una operación que reciba el correo y el hash ya generado/verificado por el backend, o retirarlo si la actualización queda exclusivamente en el backend.
+- [x] Proveer `sp_actualizar_password`, que identifica la cuenta activa por correo y recibe un hash generado por el backend; no recibe ni almacena contraseñas en texto plano.
+- [x] Verificar la identidad mediante un enlace de un solo uso gestionado por el backend antes de permitir el cambio; guardar solo el hash del token y aplicar una expiración.
+- [x] Enviar el enlace mediante SMTP configurable y responder de forma genérica para evitar revelar si una cuenta existe.
+- [x] Eliminar `sp_solicitar_recuperacion_password`, que siempre fallaba, y usar `sp_actualizar_password` solo después de validar el token en el backend.
 
 ### 3.5 Verificación de instalación
 
-- [ ] Script de verificación que compruebe:
-  - [ ] 8 tablas base (o las que resulten del alcance final).
-  - [ ] 5 funciones, 22 procedimientos y 7 vistas como mínimo.
-  - [ ] Triggers creados (conteo esperado).
-  - [ ] Conteo de datos iniciales por tabla.
-  - [ ] Existencia de al menos una cita próxima, una completada y una cancelada.
-- [ ] Ejecutar el script consolidado en una base limpia y adjuntar la salida como evidencia.
-- [ ] Ejecutar las pruebas existentes y corregir cualquier prueba que dependa de IDs o fechas fijas.
+- [x] Crear `database/tests/verificar_instalacion.sql` para comprobar:
+  - [x] 9 tablas base, incluida la tabla de tokens de recuperación.
+  - [x] La tabla de tokens inicia vacía y cada token se consume una sola vez.
+  - [x] 5 funciones, 22 procedimientos y 7 vistas como mínimo.
+  - [x] Conteo de triggers del instalador actual (0; las definiciones continúan pendientes en 3.2).
+  - [x] Conteo exacto de datos demo por tabla y preferencias de notificación.
+  - [x] Existencia de citas futuras, completadas y canceladas; historial y estados demo.
+- [x] Ejecutar el script consolidado en una base limpia y guardar la salida como evidencia.
+- [x] Ejecutar las pruebas existentes en una base aislada y resolver sus dependencias de IDs fijos.
 
 ---
 
@@ -114,7 +120,7 @@ Incluir los triggers en el script SQL único, con, como mínimo:
 
 - [ ] Corregir `sp_registrar_cita`: además del choque del médico, validar que el **paciente** no tenga otra cita activa en la misma fecha y hora.
 - [ ] Corregir `sp_reprogramar_cita`: aplicar la misma validación de choque del paciente.
-- [ ] Revisar `sp_obtener_horarios_disponibles_medico`: hoy devuelve la jornada y las horas ocupadas, pero no genera la lista de slots libres. Implementar intervalos usando la duración configurada por el administrador para cada médico.
+- [x] Actualizar `sp_obtener_horarios_disponibles_medico` para generar slots según la duración configurada, excluyendo reservas y excepciones activas.
 - [ ] Revisar `sp_obtener_metricas_dashboard_admin`: `citas_hoy` cuenta también canceladas y completadas. Definir si debe contar solo citas activas.
 - [ ] Endurecer `sp_admin_cambiar_estado_cita`: validar transiciones permitidas o documentar que el administrador puede forzar cualquier estado.
 - [ ] Agregar procedimientos de lectura que la interfaz necesita y hoy no existen:

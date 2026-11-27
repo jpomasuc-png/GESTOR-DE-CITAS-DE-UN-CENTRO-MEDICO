@@ -7,6 +7,19 @@ SET NAMES utf8mb4;
 --           y 04_vistas.sql
 -- ====================================================================
 
+SET @id_paciente_ana = (
+    SELECT p.id_paciente
+    FROM pacientes p
+    INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
+    WHERE u.email = 'ana@gmail.com'
+);
+SET @id_medico_torres = (
+    SELECT m.id_medico
+    FROM medicos m
+    INNER JOIN usuarios u ON u.id_usuario = m.id_usuario
+    WHERE u.email = 'atorres@clinica.com'
+);
+
 -- ---------------------------------------------------------
 -- 1. Vista: vw_agenda_paciente
 -- ---------------------------------------------------------
@@ -20,7 +33,7 @@ SELECT
     estado,
     IF(permite_reprogramar_cancelar = 1, 'Si', 'No (menos de 24h)') AS puede_modificar
 FROM vw_agenda_paciente
-WHERE id_paciente = 1
+WHERE id_paciente = @id_paciente_ana
 ORDER BY fecha DESC, hora DESC;
 
 -- ---------------------------------------------------------
@@ -37,7 +50,7 @@ SELECT
     motivo,
     estado
 FROM vw_agenda_medico
-WHERE id_medico = 1
+WHERE id_medico = @id_medico_torres
 ORDER BY fecha ASC, hora ASC;
 
 -- ---------------------------------------------------------
@@ -93,7 +106,7 @@ ORDER BY total_reservas DESC;
 -- ---------------------------------------------------------
 SELECT *
 FROM vw_vista_medico_pacientes
-WHERE id_medico = 1
+WHERE id_medico = @id_medico_torres
 ORDER BY nombre_paciente;
 
 -- ---------------------------------------------------------

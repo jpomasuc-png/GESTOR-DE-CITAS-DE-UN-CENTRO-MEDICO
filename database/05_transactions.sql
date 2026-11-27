@@ -81,15 +81,16 @@ SELECT
 -- inexistente; el EXIT HANDLER debe revertir todo.
 -- ---------------------------------------------------------
 SET @antes = (SELECT COUNT(*) FROM usuarios);
+SET @especialidad_inexistente = (SELECT COALESCE(MAX(id_especialidad), 0) + 1 FROM especialidades);
 
--- ERROR esperado: la especialidad 99 no existe (FK)
+-- ERROR esperado: la especialidad calculada no existe (FK)
 CALL sp_registrar_medico(
     'Dr. Transaccion',
     'tx.medico@test.com',
     '$2y$10$hash',
     '900000003',
     '90000003',
-    99,
+    @especialidad_inexistente,
     'Consultorio temporal',
     30
 );

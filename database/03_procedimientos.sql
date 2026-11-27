@@ -387,6 +387,7 @@ DELIMITER ;
 
 -- ─────────────────────────────────────────────────────────────
 -- 6. PROCEDIMIENTO ALMACENADO: Actualizar Password
+-- Invocarlo solo desde el backend despues de validar el token de un solo uso.
 -- ─────────────────────────────────────────────────────────────
 
 DELIMITER //
@@ -397,17 +398,24 @@ CREATE PROCEDURE sp_actualizar_password (
     IN p_nuevo_password_hash VARCHAR(255)
 )
 BEGIN
-    IF p_nuevo_password_hash IS NULL OR TRIM(p_nuevo_password_hash) = '' THEN
+    IF p_email IS NULL OR TRIM(p_email) = '' THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'ERROR: El hash de la nueva contrasena es obligatorio.';
+        SET MESSAGE_TEXT = 'ERROR: El correo es obligatorio.';
+    END IF;
+
+    IF p_nuevo_password_hash IS NULL
+       OR TRIM(p_nuevo_password_hash) = ''
+       OR LEFT(TRIM(p_nuevo_password_hash), 1) <> '$' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Debe recibirse un hash generado por el backend.';
     END IF;
 
     UPDATE usuarios
     SET password_hash = p_nuevo_password_hash
-    WHERE email = p_email AND activo = 1;
+    WHERE email = TRIM(p_email) AND activo = 1;
 
     IF ROW_COUNT() = 0 AND NOT EXISTS (
-        SELECT 1 FROM usuarios WHERE email = p_email AND activo = 1
+        SELECT 1 FROM usuarios WHERE email = TRIM(p_email) AND activo = 1
     ) THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'ERROR: No existe un usuario activo con ese correo.';
@@ -566,7 +574,7 @@ DELIMITER ;
 
 -- ─────────────────────────────────────────────────────────────
 -- 11. PROCEDIMIENTO ALMACENADO: Consultar Slots / Horarios Libres de un Médico
--- Retorna las horas dentro de la jornada laboral del médico que NO estén reservadas.
+-- Genera los inicios de cita según la duración configurada y filtra reservas y excepciones.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
 
@@ -577,61 +585,107 @@ CREATE PROCEDURE sp_obtener_horarios_disponibles_medico (
 )
 BEGIN
     DECLARE v_dia_semana TINYINT;
-    
-    SET v_dia_semana = DAYOFWEEK(p_fecha);
+    DECLARE v_duracion SMALLINT UNSIGNED;
+    DECLARE v_intervalo TIME;
+    DECLARE v_hora_inicio TIME;
+    DECLARE v_hora_fin TIME;
+    DECLARE v_slot TIME;
+    DECLARE v_slot_fin TIME;
+    DECLARE v_ocupado INT DEFAULT 0;
+    DECLARE v_excepcion INT DEFAULT 0;
+    DECLARE v_fin INT DEFAULT 0;
 
-    -- Obtener la jornada del médico para el día indicado
-    SELECT 
-        hm.hora_inicio, 
-        hm.hora_fin
-    FROM horarios_medicos hm
-    WHERE hm.id_medico = p_id_medico 
-      AND hm.dia_semana = v_dia_semana 
-      AND hm.tipo = 'regular' 
-      AND hm.activo = 1;
+    DECLARE cur_horarios CURSOR FOR
+        SELECT hm.hora_inicio, hm.hora_fin
+        FROM horarios_medicos hm
+        WHERE hm.id_medico = p_id_medico
+          AND hm.dia_semana = v_dia_semana
+          AND hm.tipo = 'regular'
+          AND hm.activo = 1
+        ORDER BY hm.hora_inicio;
 
-    -- Listar horas ya reservadas en esa fecha para que el Frontend las deshabilite
-    SELECT hora 
-    FROM citas 
-    WHERE id_medico = p_id_medico 
-      AND fecha = p_fecha 
-      AND estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada');
-END //
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fin = 1;
 
-DELIMITER ;
-
-
--- ─────────────────────────────────────────────────────────────
--- 12. PROCEDIMIENTO ALMACENADO: Generar Token para Recuperación de Contraseña
--- Almacena un token seguro que vence en 1 hora.
--- ─────────────────────────────────────────────────────────────
-DELIMITER //
-
-DROP PROCEDURE IF EXISTS sp_solicitar_recuperacion_password;
-CREATE PROCEDURE sp_solicitar_recuperacion_password (
-    IN p_email VARCHAR(150),
-    IN p_token_hash CHAR(64)
-)
-BEGIN
-    DECLARE v_id_usuario INT;
-
-    SELECT id_usuario INTO v_id_usuario
-    FROM usuarios
-    WHERE email = p_email AND activo = 1;
-
-    IF v_id_usuario IS NULL THEN
+    IF p_fecha IS NULL THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'ERROR: El correo no existe o el usuario esta inactivo.';
+        SET MESSAGE_TEXT = 'ERROR: La fecha es obligatoria.';
     END IF;
 
-    SIGNAL SQLSTATE '45000'
-    SET MESSAGE_TEXT = 'ERROR: Recuperacion no disponible; el esquema no almacena tokens.';
+    SET v_dia_semana = DAYOFWEEK(p_fecha);
+
+    SELECT m.duracion_consulta_min
+    INTO v_duracion
+    FROM medicos m
+    WHERE m.id_medico = p_id_medico;
+
+    IF v_duracion IS NULL OR v_duracion = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El médico no existe o no tiene duración de consulta válida.';
+    END IF;
+
+    SET v_intervalo = SEC_TO_TIME(v_duracion * 60);
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_horarios_disponibles;
+    CREATE TEMPORARY TABLE tmp_horarios_disponibles (
+        hora_inicio TIME NOT NULL PRIMARY KEY
+    ) ENGINE=MEMORY;
+
+    OPEN cur_horarios;
+    bucle_horarios: LOOP
+        FETCH cur_horarios INTO v_hora_inicio, v_hora_fin;
+
+        IF v_fin = 1 THEN
+            LEAVE bucle_horarios;
+        END IF;
+
+        SET v_slot = v_hora_inicio;
+
+        WHILE ADDTIME(v_slot, v_intervalo) <= v_hora_fin DO
+            SET v_slot_fin = ADDTIME(v_slot, v_intervalo);
+
+            SELECT EXISTS (
+                SELECT 1
+                FROM citas c
+                WHERE c.id_medico = p_id_medico
+                  AND c.fecha = p_fecha
+                  AND c.estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada')
+                  AND c.hora < v_slot_fin
+                  AND ADDTIME(c.hora, v_intervalo) > v_slot
+            ) INTO v_ocupado;
+
+            SELECT EXISTS (
+                SELECT 1
+                FROM horarios_medicos hm
+                WHERE hm.id_medico = p_id_medico
+                  AND hm.tipo = 'excepcion'
+                  AND hm.fecha = p_fecha
+                  AND hm.activo = 1
+                  AND hm.hora_inicio < v_slot_fin
+                  AND hm.hora_fin > v_slot
+            ) INTO v_excepcion;
+
+            IF v_ocupado = 0 AND v_excepcion = 0 THEN
+                INSERT IGNORE INTO tmp_horarios_disponibles (hora_inicio)
+                VALUES (v_slot);
+            END IF;
+
+            SET v_slot = v_slot_fin;
+        END WHILE;
+    END LOOP;
+    CLOSE cur_horarios;
+
+    SELECT hora_inicio AS hora_disponible
+    FROM tmp_horarios_disponibles
+    ORDER BY hora_inicio;
+
+    DROP TEMPORARY TABLE tmp_horarios_disponibles;
 END //
 
 DELIMITER ;
 
+
 -- ─────────────────────────────────────────────────────────────
--- 13. PROCEDIMIENTO ALMACENADO: Métricas Rápidas del Dashboard Médico
+-- 12. PROCEDIMIENTO ALMACENADO: Métricas Rápidas del Dashboard Médico
 -- Calcula los contadores de la cabecera: Hoy, En Curso, Próximas y Total Pacientes.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -654,7 +708,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 14. PROCEDIMIENTO ALMACENADO: Atender / Completar Cita Médica
+-- 13. PROCEDIMIENTO ALMACENADO: Atender / Completar Cita Médica
 -- Permite al médico guardar sus notas/diagnóstico y marcar la cita como 'completada'.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -712,7 +766,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 15. PROCEDIMIENTO ALMACENADO: Configurar Horario Semanal del Médico
+-- 14. PROCEDIMIENTO ALMACENADO: Configurar Horario Semanal del Médico
 -- Inserta o actualiza las horas de atención regulares por día de la semana.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -781,7 +835,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 16. PROCEDIMIENTO ALMACENADO: Bloquear / Registrar Excepción de Horario
+-- 15. PROCEDIMIENTO ALMACENADO: Bloquear / Registrar Excepción de Horario
 -- Bloquea la atención del médico en una fecha específica (vacaciones, imprevistos).
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -846,7 +900,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 17. PROCEDIMIENTO ALMACENADO: Listar Pacientes Atendidos por el Médico
+-- 16. PROCEDIMIENTO ALMACENADO: Listar Pacientes Atendidos por el Médico
 -- Retorna el directorio de pacientes asignados con sus datos de contacto.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -877,7 +931,7 @@ DELIMITER ;
 USE sistema_citas;
 
 -- ─────────────────────────────────────────────────────────────
--- 18. PROCEDIMIENTO ALMACENADO: Métricas Globales para el Dashboard Administrador
+-- 17. PROCEDIMIENTO ALMACENADO: Métricas Globales para el Dashboard Administrador
 -- Calcula las tarjetas métricas del panel principal de administración.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -897,7 +951,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 19. PROCEDIMIENTO ALMACENADO: Registrar Nuevo Médico en el Sistema
+-- 18. PROCEDIMIENTO ALMACENADO: Registrar Nuevo Médico en el Sistema
 -- Crea la cuenta de usuario con rol 'medico' y su perfil profesional asociado.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -909,7 +963,9 @@ CREATE PROCEDURE sp_registrar_medico (
     IN p_password_hash VARCHAR(255),
     IN p_telefono VARCHAR(20),
     IN p_dni VARCHAR(20),
-    IN p_id_especialidad TINYINT
+    IN p_id_especialidad TINYINT,
+    IN p_consultorio VARCHAR(120),
+    IN p_duracion_consulta_min SMALLINT UNSIGNED
 )
 BEGIN
     DECLARE v_id_usuario INT;
@@ -922,6 +978,12 @@ BEGIN
 
     START TRANSACTION;
 
+    IF p_consultorio IS NULL OR TRIM(p_consultorio) = ''
+       OR p_duracion_consulta_min IS NULL OR p_duracion_consulta_min = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Consultorio y duración de consulta son obligatorios.';
+    END IF;
+
     -- 1. Registrar usuario con rol médico
     INSERT INTO usuarios (nombre, email, password_hash, telefono, dni, rol, activo)
     VALUES (p_nombre, p_email, p_password_hash, p_telefono, p_dni, 'medico', 1);
@@ -929,8 +991,8 @@ BEGIN
     SET v_id_usuario = LAST_INSERT_ID();
 
     -- 2. Asignar perfil médico y especialidad
-    INSERT INTO medicos (id_usuario, id_especialidad)
-    VALUES (v_id_usuario, p_id_especialidad);
+    INSERT INTO medicos (id_usuario, id_especialidad, consultorio, duracion_consulta_min)
+    VALUES (v_id_usuario, p_id_especialidad, TRIM(p_consultorio), p_duracion_consulta_min);
 
     COMMIT;
 END //
@@ -939,7 +1001,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 20. PROCEDIMIENTO ALMACENADO: Cambiar Estado de Actividad de Usuario
+-- 19. PROCEDIMIENTO ALMACENADO: Cambiar Estado de Actividad de Usuario
 -- Activa o desactiva (bloquea) el acceso de un paciente o médico al sistema.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -972,7 +1034,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 21. PROCEDIMIENTO ALMACENADO: Cambio Manual de Estado de Cita por el Admin
+-- 20. PROCEDIMIENTO ALMACENADO: Cambio Manual de Estado de Cita por el Admin
 -- Permite al administrador forzar un cambio de estado en cualquier cita.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
@@ -1027,7 +1089,7 @@ DELIMITER ;
 
 
 -- ─────────────────────────────────────────────────────────────
--- 22. PROCEDIMIENTO ALMACENADO: Generar Reportes Estadísticos de Citas
+-- 21. PROCEDIMIENTO ALMACENADO: Generar Reportes Estadísticos de Citas
 -- Devuelve 2 conjuntos de resultados: resumen por Estado y resumen por Especialidad.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //

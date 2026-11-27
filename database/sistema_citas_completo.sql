@@ -35,6 +35,20 @@ CREATE TABLE usuarios (
     CONSTRAINT chk_usuarios_activo CHECK (activo IN (0, 1))
 ) ENGINE=InnoDB;
 
+CREATE TABLE password_reset_tokens (
+  id_token   BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  id_usuario INT NOT NULL,
+  token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  creado_en  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expira_en  DATETIME NOT NULL,
+  usado_en   DATETIME DEFAULT NULL,
+  PRIMARY KEY (id_token),
+  UNIQUE KEY uq_password_reset_token_hash (token_hash),
+  KEY idx_password_reset_user_created (id_usuario, creado_en),
+  CONSTRAINT fk_password_reset_usuario
+    FOREIGN KEY (id_usuario) REFERENCES usuarios (id_usuario) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- ─────────────────────────────────────────────────────────────
 -- 2. PACIENTES
 -- ─────────────────────────────────────────────────────────────
@@ -60,7 +74,8 @@ CREATE TABLE especialidades (
 ) ENGINE=InnoDB;
 
 INSERT INTO especialidades (nombre) VALUES
-  ('Medicina General'), ('Cardiología'), ('Pediatría'), ('Traumatología');
+  ('Medicina General'), ('Cardiología'), ('Pediatría'), ('Traumatología'),
+  ('Ginecología');
 
 -- ─────────────────────────────────────────────────────────────
 -- 4. MÉDICOS
@@ -181,6 +196,11 @@ INSERT INTO usuarios (id_usuario, nombre, email, password_hash, telefono, dni, r
 (6, 'María Fernández', 'maria@gmail.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '987654326', '55555555', 'paciente', 1),
 (7, 'Paciente Inactivo', 'inactivo@gmail.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '987654327', '66666666', 'paciente', 0);
 
+INSERT INTO usuarios (id_usuario, nombre, email, password_hash, telefono, dni, rol, activo) VALUES
+(8, 'Dra. Carmen Ruiz', 'medico@demo.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '911100001', '77777771', 'medico', 1),
+(9, 'Dr. Fernando Castillo', 'castillo@clinica.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '911100004', '77777772', 'medico', 1),
+(10, 'Dra. Valentina Ríos', 'rios@clinica.com', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', '911100005', '77777773', 'medico', 1);
+
 INSERT INTO pacientes (id_paciente, id_usuario, fecha_nacimiento, genero, tipo_sangre) VALUES
 (1, 4, '1995-08-15', 'Femenino', 'O+'),
 (2, 5, '1988-03-22', 'Masculino', 'A-'),
@@ -189,7 +209,10 @@ INSERT INTO pacientes (id_paciente, id_usuario, fecha_nacimiento, genero, tipo_s
 
 INSERT INTO medicos (id_medico, id_usuario, id_especialidad, consultorio, duracion_consulta_min) VALUES
 (1, 2, 2, 'Consultorio 101', 30),
-(2, 3, 3, 'Consultorio 202', 45);
+(2, 3, 3, 'Consultorio 202', 45),
+(3, 8, 1, 'Consultorio 103', 30),
+(4, 9, 4, 'Consultorio 204', 30),
+(5, 10, 5, 'Consultorio 305', 30);
 
 INSERT INTO horarios_medicos (id_medico, tipo, dia_semana, hora_inicio, hora_fin) VALUES
 (1, 'regular', 2, '08:00:00', '14:00:00'), (1, 'regular', 3, '08:00:00', '14:00:00'),
@@ -197,31 +220,46 @@ INSERT INTO horarios_medicos (id_medico, tipo, dia_semana, hora_inicio, hora_fin
 (1, 'regular', 6, '08:00:00', '14:00:00'),
 (2, 'regular', 2, '14:00:00', '20:00:00'), (2, 'regular', 3, '14:00:00', '20:00:00'),
 (2, 'regular', 4, '14:00:00', '20:00:00'), (2, 'regular', 5, '14:00:00', '20:00:00'),
-(2, 'regular', 6, '14:00:00', '20:00:00');
+(2, 'regular', 6, '14:00:00', '20:00:00'),
+(3, 'regular', 2, '07:00:00', '14:00:00'), (3, 'regular', 3, '07:00:00', '14:00:00'),
+(3, 'regular', 4, '07:00:00', '14:00:00'), (3, 'regular', 5, '07:00:00', '14:00:00'),
+(3, 'regular', 6, '07:00:00', '14:00:00'),
+(4, 'regular', 2, '09:00:00', '17:00:00'), (4, 'regular', 3, '09:00:00', '17:00:00'),
+(4, 'regular', 4, '09:00:00', '17:00:00'), (4, 'regular', 5, '09:00:00', '17:00:00'),
+(4, 'regular', 6, '09:00:00', '17:00:00'),
+(5, 'regular', 2, '08:00:00', '14:00:00'), (5, 'regular', 3, '08:00:00', '14:00:00'),
+(5, 'regular', 4, '08:00:00', '14:00:00'), (5, 'regular', 5, '08:00:00', '14:00:00'),
+(5, 'regular', 6, '08:00:00', '14:00:00');
 
 INSERT INTO horarios_medicos (id_medico, tipo, dia_semana, fecha, hora_inicio, hora_fin, motivo) VALUES
-(1, 'excepcion', NULL, DATE_ADD(CURDATE(), INTERVAL 9 DAY), '12:00:00', '12:30:00', 'Bloqueo de demostración');
+(1, 'excepcion', NULL, DATE_ADD(CURDATE(), INTERVAL (MOD(9 - DAYOFWEEK(CURDATE()), 7) + 1) DAY), '12:00:00', '14:00:00', 'Bloqueo de demostración');
+
+SET @seed_proximo_lunes = DATE_ADD(CURDATE(), INTERVAL (MOD(9 - DAYOFWEEK(CURDATE()), 7) + 1) DAY);
+SET @seed_proximo_martes = DATE_ADD(CURDATE(), INTERVAL (MOD(10 - DAYOFWEEK(CURDATE()), 7) + 1) DAY);
+SET @seed_lunes_anterior = DATE_SUB(CURDATE(), INTERVAL (MOD(DAYOFWEEK(CURDATE()) + 4, 7) + 1) DAY);
+SET @seed_viernes_anterior = DATE_SUB(CURDATE(), INTERVAL (MOD(DAYOFWEEK(CURDATE()), 7) + 1) DAY);
 
 INSERT INTO citas (id_cita, id_paciente, id_medico, fecha, hora, motivo, notas_medico, estado) VALUES
-(1, 1, 1, DATE_SUB(CURDATE(), INTERVAL 14 DAY), '09:00:00', 'Dolor en el pecho al correr', 'Se recomienda electrocardiograma', 'completada'),
-(2, 2, 1, DATE_ADD(CURDATE(), INTERVAL 7 DAY), '09:00:00', 'Chequeo general de presión arterial', NULL, 'programada'),
-(3, 3, 1, DATE_ADD(CURDATE(), INTERVAL 8 DAY), '09:30:00', 'Control preventivo', NULL, 'confirmada'),
+(1, 1, 1, @seed_lunes_anterior, '09:00:00', 'Dolor en el pecho al correr', 'Se recomienda electrocardiograma', 'completada'),
+(2, 2, 1, @seed_proximo_lunes, '09:00:00', 'Chequeo general de presión arterial', NULL, 'programada'),
+(3, 3, 1, @seed_proximo_martes, '09:30:00', 'Control preventivo', NULL, 'confirmada'),
 (4, 1, 1, CURDATE(), TIME(NOW()), 'Consulta en curso de demostración', NULL, 'en_curso'),
-(5, 2, 1, DATE_ADD(CURDATE(), INTERVAL 9 DAY), '11:00:00', 'Cita cancelada de demostración', NULL, 'cancelada'),
-(6, 3, 2, DATE_ADD(CURDATE(), INTERVAL 10 DAY), '15:00:00', 'Cita reprogramada de demostración', NULL, 'reprogramada'),
-(7, 4, 1, DATE_SUB(CURDATE(), INTERVAL 3 DAY), '10:00:00', 'Cita con inasistencia de demostración', NULL, 'no_asistio');
+(5, 2, 1, @seed_proximo_lunes, '11:00:00', 'Cita cancelada de demostración', NULL, 'cancelada'),
+(6, 3, 2, @seed_proximo_martes, '15:00:00', 'Cita reprogramada de demostración', NULL, 'reprogramada'),
+(7, 4, 1, @seed_viernes_anterior, '10:00:00', 'Cita con inasistencia de demostración', NULL, 'no_asistio');
 
 INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por, cambiado_en) VALUES
-(1, 'programada', 'completada', 2, TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 14 DAY), '09:00:00')),
+(1, 'programada', 'completada', 2, TIMESTAMP(@seed_lunes_anterior, '09:00:00')),
 (3, 'programada', 'confirmada', 1, NOW()),
 (4, 'confirmada', 'en_curso', 2, NOW()),
 (5, 'programada', 'cancelada', 1, NOW()),
 (6, 'programada', 'reprogramada', 1, NOW()),
-(7, 'confirmada', 'no_asistio', 2, TIMESTAMP(DATE_SUB(CURDATE(), INTERVAL 3 DAY), '10:00:00'));
+(7, 'confirmada', 'no_asistio', 2, TIMESTAMP(@seed_viernes_anterior, '10:00:00'));
 
 INSERT INTO notificaciones_config (id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h) VALUES
 (1, 1, 0, 1, 0), (2, 1, 0, 1, 0), (3, 1, 0, 1, 0),
-(4, 1, 1, 1, 1), (5, 1, 0, 1, 0), (6, 1, 0, 1, 0), (7, 0, 0, 0, 0);
+(4, 1, 1, 1, 1), (5, 1, 0, 1, 0), (6, 1, 0, 1, 0), (7, 0, 0, 0, 0),
+(8, 1, 0, 1, 0), (9, 1, 0, 1, 0), (10, 1, 0, 1, 0);
 
 
 
@@ -772,6 +810,7 @@ DELIMITER ;
 
 -- ─────────────────────────────────────────────────────────────
 -- 6. PROCEDIMIENTO ALMACENADO: Actualizar Password
+-- Invocarlo solo desde el backend despues de validar el token de un solo uso.
 -- ─────────────────────────────────────────────────────────────
 
 DELIMITER //
@@ -782,17 +821,24 @@ CREATE PROCEDURE sp_actualizar_password (
     IN p_nuevo_password_hash VARCHAR(255)
 )
 BEGIN
-    IF p_nuevo_password_hash IS NULL OR TRIM(p_nuevo_password_hash) = '' THEN
+    IF p_email IS NULL OR TRIM(p_email) = '' THEN
         SIGNAL SQLSTATE '45000'
-        SET MESSAGE_TEXT = 'ERROR: El hash de la nueva contrasena es obligatorio.';
+        SET MESSAGE_TEXT = 'ERROR: El correo es obligatorio.';
+    END IF;
+
+    IF p_nuevo_password_hash IS NULL
+       OR TRIM(p_nuevo_password_hash) = ''
+       OR LEFT(TRIM(p_nuevo_password_hash), 1) <> '$' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Debe recibirse un hash generado por el backend.';
     END IF;
 
     UPDATE usuarios
     SET password_hash = p_nuevo_password_hash
-    WHERE email = p_email AND activo = 1;
+    WHERE email = TRIM(p_email) AND activo = 1;
 
     IF ROW_COUNT() = 0 AND NOT EXISTS (
-        SELECT 1 FROM usuarios WHERE email = p_email AND activo = 1
+        SELECT 1 FROM usuarios WHERE email = TRIM(p_email) AND activo = 1
     ) THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'ERROR: No existe un usuario activo con ese correo.';
@@ -947,7 +993,7 @@ DELIMITER ;
 
 -- ─────────────────────────────────────────────────────────────
 -- 11. PROCEDIMIENTO ALMACENADO: Consultar Slots / Horarios Libres de un Médico
--- Retorna las horas dentro de la jornada laboral del médico que NO estén reservadas.
+-- Genera los inicios de cita según la duración configurada y filtra reservas y excepciones.
 -- ─────────────────────────────────────────────────────────────
 DELIMITER //
 
@@ -958,25 +1004,100 @@ CREATE PROCEDURE sp_obtener_horarios_disponibles_medico (
 )
 BEGIN
     DECLARE v_dia_semana TINYINT;
+    DECLARE v_duracion SMALLINT UNSIGNED;
+    DECLARE v_intervalo TIME;
+    DECLARE v_hora_inicio TIME;
+    DECLARE v_hora_fin TIME;
+    DECLARE v_slot TIME;
+    DECLARE v_slot_fin TIME;
+    DECLARE v_ocupado INT DEFAULT 0;
+    DECLARE v_excepcion INT DEFAULT 0;
+    DECLARE v_fin INT DEFAULT 0;
+
+    DECLARE cur_horarios CURSOR FOR
+        SELECT hm.hora_inicio, hm.hora_fin
+        FROM horarios_medicos hm
+        WHERE hm.id_medico = p_id_medico
+          AND hm.dia_semana = v_dia_semana
+          AND hm.tipo = 'regular'
+          AND hm.activo = 1
+        ORDER BY hm.hora_inicio;
+
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET v_fin = 1;
+
+    IF p_fecha IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: La fecha es obligatoria.';
+    END IF;
 
     SET v_dia_semana = DAYOFWEEK(p_fecha);
 
-    -- Obtener la jornada del médico para el día indicado
-    SELECT
-        hm.hora_inicio,
-        hm.hora_fin
-    FROM horarios_medicos hm
-    WHERE hm.id_medico = p_id_medico
-      AND hm.dia_semana = v_dia_semana
-      AND hm.tipo = 'regular'
-      AND hm.activo = 1;
+    SELECT m.duracion_consulta_min
+    INTO v_duracion
+    FROM medicos m
+    WHERE m.id_medico = p_id_medico;
 
-    -- Listar horas ya reservadas en esa fecha para que el Frontend las deshabilite
-    SELECT hora
-    FROM citas
-    WHERE id_medico = p_id_medico
-      AND fecha = p_fecha
-      AND estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada');
+    IF v_duracion IS NULL OR v_duracion = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El médico no existe o no tiene duración de consulta válida.';
+    END IF;
+
+    SET v_intervalo = SEC_TO_TIME(v_duracion * 60);
+
+    DROP TEMPORARY TABLE IF EXISTS tmp_horarios_disponibles;
+    CREATE TEMPORARY TABLE tmp_horarios_disponibles (
+        hora_inicio TIME NOT NULL PRIMARY KEY
+    ) ENGINE=MEMORY;
+
+    OPEN cur_horarios;
+    bucle_horarios: LOOP
+        FETCH cur_horarios INTO v_hora_inicio, v_hora_fin;
+
+        IF v_fin = 1 THEN
+            LEAVE bucle_horarios;
+        END IF;
+
+        SET v_slot = v_hora_inicio;
+
+        WHILE ADDTIME(v_slot, v_intervalo) <= v_hora_fin DO
+            SET v_slot_fin = ADDTIME(v_slot, v_intervalo);
+
+            SELECT EXISTS (
+                SELECT 1
+                FROM citas c
+                WHERE c.id_medico = p_id_medico
+                  AND c.fecha = p_fecha
+                  AND c.estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada')
+                  AND c.hora < v_slot_fin
+                  AND ADDTIME(c.hora, v_intervalo) > v_slot
+            ) INTO v_ocupado;
+
+            SELECT EXISTS (
+                SELECT 1
+                FROM horarios_medicos hm
+                WHERE hm.id_medico = p_id_medico
+                  AND hm.tipo = 'excepcion'
+                  AND hm.fecha = p_fecha
+                  AND hm.activo = 1
+                  AND hm.hora_inicio < v_slot_fin
+                  AND hm.hora_fin > v_slot
+            ) INTO v_excepcion;
+
+            IF v_ocupado = 0 AND v_excepcion = 0 THEN
+                INSERT IGNORE INTO tmp_horarios_disponibles (hora_inicio)
+                VALUES (v_slot);
+            END IF;
+
+            SET v_slot = v_slot_fin;
+        END WHILE;
+    END LOOP;
+    CLOSE cur_horarios;
+
+    SELECT hora_inicio AS hora_disponible
+    FROM tmp_horarios_disponibles
+    ORDER BY hora_inicio;
+
+    DROP TEMPORARY TABLE tmp_horarios_disponibles;
 END //
 
 DELIMITER ;
