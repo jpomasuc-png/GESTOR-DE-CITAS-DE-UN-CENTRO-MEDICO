@@ -6,7 +6,7 @@
   <title>Notificaciones - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="paciente-notificaciones">
 
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -80,51 +80,31 @@
             <button id="mark-all-read" class="btn-ghost btn-sm">Marcar todo como leído</button>
           </div>
 
+          <div class="card section-spacer" id="notifications-list">
+            <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando notificaciones...</p></div></div>
+          </div>
+
           <div class="card">
-            <div class="list-item is-unread">
-              <div class="notification-icon notification-icon--primary" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            <div class="card-header">Preferencias de notificación</div>
+            <form class="card-body" id="notif-prefs-form">
+              <div id="notif-prefs-alert" class="alert" role="status" style="display: none;"></div>
+              <div class="form-grid form-grid--2">
+                <label class="list-item-text"><input type="checkbox" id="pref-email"> Notificaciones por correo</label>
+                <label class="list-item-text"><input type="checkbox" id="pref-whatsapp"> Notificaciones por WhatsApp</label>
+                <label class="list-item-text"><input type="checkbox" id="pref-24h"> Recordatorio 24 horas antes</label>
+                <label class="list-item-text"><input type="checkbox" id="pref-2h"> Recordatorio 2 horas antes</label>
               </div>
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="notification-title">Recordatorio de Cita Mañana</span>
-                  <span class="notification-time">Hace 2 horas</span>
-                </div>
-                <p class="list-item-text">No olvides tu cita de Cardiología con el Dr. Alejandro Torres a las 10:00 AM. Por favor, llega 10 minutos antes.</p>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary btn-sm">Guardar preferencias</button>
               </div>
-            </div>
-
-            <div class="list-item">
-              <div class="notification-icon notification-icon--success" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
-              </div>
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="notification-title">Cita Confirmada</span>
-                  <span class="notification-time">Ayer</span>
-                </div>
-                <p class="list-item-text">Tu reserva para el 15 de Octubre en Ginecología ha sido confirmada exitosamente.</p>
-              </div>
-            </div>
-
-            <div class="list-item">
-              <div class="notification-icon notification-icon--danger" aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
-              </div>
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="notification-title">Cita Cancelada</span>
-                  <span class="notification-time">12 Sep 2026</span>
-                </div>
-                <p class="list-item-text">Has cancelado tu cita con el Dr. Fernando Castillo. Si fue un error, puedes volver a agendar una nueva cita.</p>
-              </div>
-            </div>
+            </form>
           </div>
         </div>
       </main>
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

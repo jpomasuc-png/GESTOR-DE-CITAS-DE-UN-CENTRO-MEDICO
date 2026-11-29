@@ -6,7 +6,7 @@
   <title>Médicos - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body class="admin-doctors">
+<body class="admin-doctors" data-page="admin-medicos">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -75,6 +75,8 @@
           <button type="button" class="btn-primary doctor-add-button" id="open-doctor-form">+ Agregar médico</button>
         </div>
 
+        <div id="admin-doctors-feedback" class="alert" role="status" style="display: none;"></div>
+
         <section class="card doctors-card" id="doctor-list" aria-label="Listado de médicos">
           <div class="doctors-table-wrap">
             <table class="doctors-table">
@@ -89,52 +91,8 @@
                   <th scope="col">Acción</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr class="doctor-row" data-estado="activo">
-                  <td><div class="doctor-cell"><span class="doctor-avatar" aria-hidden="true">CR</span><div class="doctor-info"><span class="doctor-name">Dra. Carmen Ruiz</span><span class="doctor-email">medico@demo.com</span></div></div></td>
-                  <td class="doctor-data">Medicina General</td>
-                  <td class="doctor-data">911-100-001</td>
-                  <td class="doctor-data">Lun–Vie<br>07:00–14:00</td>
-                  <td class="doctor-count">3</td>
-                  <td><span class="doctor-status">Activo</span></td>
-                  <td><button class="doctor-toggle" type="button" aria-label="Desactivar a Dra. Carmen Ruiz">Desactivar</button></td>
-                </tr>
-                <tr class="doctor-row" data-estado="activo">
-                  <td><div class="doctor-cell"><span class="doctor-avatar" aria-hidden="true">AT</span><div class="doctor-info"><span class="doctor-name">Dr. Alejandro Torres</span><span class="doctor-email">torres@salud.com</span></div></div></td>
-                  <td class="doctor-data">Cardiología</td>
-                  <td class="doctor-data">911-100-002</td>
-                  <td class="doctor-data">Lun–Jue<br>08:00–16:00</td>
-                  <td class="doctor-count">2</td>
-                  <td><span class="doctor-status">Activo</span></td>
-                  <td><button class="doctor-toggle" type="button" aria-label="Desactivar a Dr. Alejandro Torres">Desactivar</button></td>
-                </tr>
-                <tr class="doctor-row" data-estado="activo">
-                  <td><div class="doctor-cell"><span class="doctor-avatar" aria-hidden="true">LM</span><div class="doctor-info"><span class="doctor-name">Dra. Lucía Mendoza</span><span class="doctor-email">mendoza@salud.com</span></div></div></td>
-                  <td class="doctor-data">Pediatría</td>
-                  <td class="doctor-data">911-100-003</td>
-                  <td class="doctor-data">Mar–Sáb<br>08:00–15:00</td>
-                  <td class="doctor-count">1</td>
-                  <td><span class="doctor-status">Activo</span></td>
-                  <td><button class="doctor-toggle" type="button" aria-label="Desactivar a Dra. Lucía Mendoza">Desactivar</button></td>
-                </tr>
-                <tr class="doctor-row" data-estado="activo">
-                  <td><div class="doctor-cell"><span class="doctor-avatar" aria-hidden="true">FC</span><div class="doctor-info"><span class="doctor-name">Dr. Fernando Castillo</span><span class="doctor-email">castillo@salud.com</span></div></div></td>
-                  <td class="doctor-data">Traumatología</td>
-                  <td class="doctor-data">911-100-004</td>
-                  <td class="doctor-data">Lun–Vie<br>09:00–17:00</td>
-                  <td class="doctor-count">1</td>
-                  <td><span class="doctor-status">Activo</span></td>
-                  <td><button class="doctor-toggle" type="button" aria-label="Desactivar a Dr. Fernando Castillo">Desactivar</button></td>
-                </tr>
-                <tr class="doctor-row" data-estado="activo">
-                  <td><div class="doctor-cell"><span class="doctor-avatar" aria-hidden="true">VR</span><div class="doctor-info"><span class="doctor-name">Dra. Valentina Ríos</span><span class="doctor-email">rios@salud.com</span></div></div></td>
-                  <td class="doctor-data">Ginecología</td>
-                  <td class="doctor-data">911-100-005</td>
-                  <td class="doctor-data">Lun–Vie<br>08:00–14:00</td>
-                  <td class="doctor-count">1</td>
-                  <td><span class="doctor-status">Activo</span></td>
-                  <td><button class="doctor-toggle" type="button" aria-label="Desactivar a Dra. Valentina Ríos">Desactivar</button></td>
-                </tr>
+              <tbody id="admin-doctors-tbody">
+                <tr><td colspan="7" class="doctor-data">Cargando médicos...</td></tr>
               </tbody>
             </table>
           </div>
@@ -149,12 +107,18 @@
         <h2 id="doctor-dialog-title">Agregar médico</h2>
         <button type="button" class="doctor-dialog-close" id="close-doctor-form" aria-label="Cerrar">×</button>
       </div>
+      <div id="doctor-dialog-alert" class="alert" role="alert" style="display: none;"></div>
       <div class="doctor-form-grid">
-        <div class="form-group"><label for="doctor-name-input">Nombre completo</label><input id="doctor-name-input" name="nombre" required></div>
-        <div class="form-group"><label for="doctor-email-input">Correo electrónico</label><input id="doctor-email-input" name="correo" type="email" required></div>
-        <div class="form-group"><label for="doctor-specialty-input">Especialidad</label><input id="doctor-specialty-input" name="especialidad" required></div>
-        <div class="form-group"><label for="doctor-phone-input">Teléfono</label><input id="doctor-phone-input" name="telefono" type="tel" required></div>
-        <div class="form-group doctor-schedule-field"><label for="doctor-schedule-input">Horario</label><input id="doctor-schedule-input" name="horario" placeholder="Lun–Vie, 08:00–16:00" required></div>
+        <div class="form-group"><label for="doctor-name-input">Nombre completo *</label><input id="doctor-name-input" name="nombre" required></div>
+        <div class="form-group"><label for="doctor-email-input">Correo electrónico *</label><input id="doctor-email-input" name="correo" type="email" required></div>
+        <div class="form-group"><label for="doctor-dni-input">DNI *</label><input id="doctor-dni-input" name="dni" minlength="6" maxlength="20" required></div>
+        <div class="form-group"><label for="doctor-phone-input">Teléfono *</label><input id="doctor-phone-input" name="telefono" type="tel" required></div>
+        <div class="form-group"><label for="doctor-specialty-input">Especialidad *</label><select id="doctor-specialty-input" name="id_especialidad" required><option value="">Cargando...</option></select></div>
+        <div class="form-group"><label for="doctor-room-input">Consultorio *</label><input id="doctor-room-input" name="consultorio" placeholder="Consultorio 105" required></div>
+        <div class="form-group"><label for="doctor-duration-input">Duración (min) *</label><input id="doctor-duration-input" name="duracion_consulta_min" type="number" min="10" max="120" step="5" value="30" required></div>
+        <div class="form-group"><label for="doctor-pass-input">Contraseña inicial *</label><input id="doctor-pass-input" name="password" type="password" value="password" minlength="6" required></div>
+        <div class="form-group"><label for="doctor-start-input">Hora inicio (Lun–Vie)</label><input id="doctor-start-input" name="hora_inicio" type="time" value="08:00" required></div>
+        <div class="form-group"><label for="doctor-end-input">Hora fin (Lun–Vie)</label><input id="doctor-end-input" name="hora_fin" type="time" value="16:00" required></div>
       </div>
       <div class="doctor-dialog-actions">
         <button type="button" class="btn-secondary doctor-cancel-button" id="cancel-doctor-form">Cancelar</button>
@@ -163,6 +127,7 @@
     </form>
   </dialog>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

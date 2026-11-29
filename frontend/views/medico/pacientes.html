@@ -6,7 +6,7 @@
   <title>Pacientes - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="medico-pacientes">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -75,68 +75,15 @@
             <h2 class="page-title">Mis pacientes</h2>
           </div>
 
-          <section class="metrics-grid" aria-label="Mis pacientes">
-            <article class="card">
-              <div class="card-header profile-card-head">
-                <div class="user-avatar" aria-hidden="true">AM</div>
-                <div>
-                  <p class="profile-card-name">Ana María García</p>
-                  <p class="profile-card-meta">DNI 12345678</p>
-                </div>
-              </div>
-              <div class="info-grid">
-                <div class="info-block">
-                  <span class="info-label">Teléfono</span>
-                  <span class="info-value">987-654-321</span>
-                </div>
-                <div class="info-block">
-                  <span class="info-label">Tipo de sangre</span>
-                  <span class="info-value">O+</span>
-                </div>
-                <div class="info-block">
-                  <span class="info-label">Citas</span>
-                  <span class="info-value">2</span>
-                </div>
-                <div class="info-block">
-                  <span class="info-label">Última</span>
-                  <span class="info-value">2026-09-04</span>
-                </div>
-              </div>
-            </article>
-
-            <article class="card">
-              <div class="card-header profile-card-head">
-                <div class="user-avatar" aria-hidden="true">CH</div>
-                <div>
-                  <p class="profile-card-name">Carlos Huanca</p>
-                  <p class="profile-card-meta">DNI 87654321</p>
-                </div>
-              </div>
-              <div class="info-grid">
-                <div class="info-block">
-                  <span class="info-label">Teléfono</span>
-                  <span class="info-value">976-543-210</span>
-                </div>
-                <div class="info-block">
-                  <span class="info-label">Tipo de sangre</span>
-                  <span class="info-value">A+</span>
-                </div>
-                <div class="info-block">
-                  <span class="info-label">Citas</span>
-                  <span class="info-value">1</span>
-                </div>
-                <div class="info-block">
-                  <span class="info-label">Última</span>
-                  <span class="info-value">2026-09-04</span>
-                </div>
-              </div>
-            </article>
+          <section class="metrics-grid" id="doctor-patients-grid" aria-label="Mis pacientes">
+            <div class="card"><div class="list-item"><p class="list-item-meta">Cargando pacientes...</p></div></div>
           </section>
         </div>
       </main>
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
   <title>Panel Principal - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="paciente-dashboard">
 
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -73,54 +73,32 @@
       <main class="content-area">
         <div class="page">
           <div class="page-header">
-            <h2 class="page-title">Hola, Ana</h2>
+            <h2 class="page-title" id="patient-greeting">Hola</h2>
             <p class="page-subtitle">Resumen de tu actividad médica</p>
           </div>
 
           <section class="metrics-grid" aria-label="Resumen de actividad">
             <div class="stat-card blue">
               <span class="stat-label">Próximas citas</span>
-              <span class="stat-value">2</span>
+              <span class="stat-value" id="stat-proximas">0</span>
               <span class="stat-sub">Pendientes</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Completadas</span>
-              <span class="stat-value">5</span>
+              <span class="stat-value" id="stat-completadas">0</span>
               <span class="stat-sub">Historial</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Canceladas</span>
-              <span class="stat-value">1</span>
+              <span class="stat-value" id="stat-canceladas">0</span>
               <span class="stat-sub">Total</span>
             </div>
           </section>
 
           <section class="card" aria-label="Próximas citas">
             <div class="card-header">Próximas citas</div>
-            <div class="list-item">
-              <div class="date-chip" aria-hidden="true">
-                <span class="date-chip-day">12</span>
-                <span class="date-chip-month">Oct</span>
-              </div>
-              <div class="list-item-body">
-                <p class="list-item-title">Dr. Alejandro Torres</p>
-                <p class="list-item-meta">Cardiología · 10:00 AM</p>
-                <p class="list-item-text">Electrocardiograma</p>
-              </div>
-              <span class="badge badge-blue">Programada</span>
-            </div>
-
-            <div class="list-item">
-              <div class="date-chip" aria-hidden="true">
-                <span class="date-chip-day">15</span>
-                <span class="date-chip-month">Oct</span>
-              </div>
-              <div class="list-item-body">
-                <p class="list-item-title">Dra. Valentina Ríos</p>
-                <p class="list-item-meta">Ginecología · 11:30 AM</p>
-                <p class="list-item-text">Control anual</p>
-              </div>
-              <span class="badge badge-blue">Programada</span>
+            <div id="upcoming-appointments-list">
+              <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando citas...</p></div></div>
             </div>
           </section>
         </div>
@@ -128,6 +106,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

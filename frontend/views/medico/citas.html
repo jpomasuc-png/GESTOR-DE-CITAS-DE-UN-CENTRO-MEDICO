@@ -6,7 +6,7 @@
   <title>Todas las citas - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="medico-citas">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -75,46 +75,12 @@
             <h2 class="page-title">Todas las citas</h2>
           </div>
 
+          <div id="doctor-citas-feedback" class="alert" role="status" style="display: none;"></div>
+
           <section class="card">
             <div class="card-header">Historial de citas</div>
-
-            <div class="list-item">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Carlos Huanca</span>
-                  <span class="badge badge-blue">En curso</span>
-                </div>
-                <p class="item-date">2026-09-04 · 09:00</p>
-                <p class="list-item-text">Fiebre persistente</p>
-              </div>
-              <div class="list-item-actions">
-                <button type="button" class="btn-secondary btn-sm" data-cita-action="reprogramar">Reprogramar</button>
-              </div>
-            </div>
-
-            <div class="list-item">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Ana María García</span>
-                  <span class="badge badge-green">Confirmada</span>
-                </div>
-                <p class="item-date">2026-09-04 · 08:30</p>
-                <p class="list-item-text">Control de presión arterial</p>
-              </div>
-              <div class="list-item-actions">
-                <button type="button" class="btn-secondary btn-sm" data-cita-action="reprogramar">Reprogramar</button>
-              </div>
-            </div>
-
-            <div class="list-item">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Ana María García</span>
-                  <span class="badge badge-gray">Completada</span>
-                </div>
-                <p class="item-date">2026-08-20 · 09:00</p>
-                <p class="list-item-text">Consulta de rutina</p>
-              </div>
+            <div id="doctor-citas-list">
+              <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando citas...</p></div></div>
             </div>
           </section>
         </div>
@@ -122,6 +88,55 @@
     </div>
   </div>
 
+  <dialog class="doctor-dialog" id="reschedule-dialog" aria-labelledby="reschedule-title">
+    <form id="reschedule-form">
+      <div class="doctor-dialog-heading">
+        <h2 id="reschedule-title">Reprogramar cita</h2>
+        <button type="button" class="doctor-dialog-close" id="close-reschedule" aria-label="Cerrar">×</button>
+      </div>
+      <div id="reschedule-alert" class="alert" role="alert" style="display: none;"></div>
+      <div class="doctor-form-grid">
+        <div class="form-group">
+          <label for="reschedule-date">Nueva fecha *</label>
+          <input type="date" id="reschedule-date" required>
+        </div>
+        <div class="form-group">
+          <label for="reschedule-time">Nueva hora *</label>
+          <select id="reschedule-time" required>
+            <option value="">Selecciona una fecha</option>
+          </select>
+        </div>
+        <div class="form-group doctor-schedule-field">
+          <label for="reschedule-reason">Motivo (opcional)</label>
+          <input type="text" id="reschedule-reason" placeholder="Ajuste de agenda médica">
+        </div>
+      </div>
+      <div class="doctor-dialog-actions">
+        <button type="button" class="btn-secondary" id="cancel-reschedule">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar nueva fecha</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="doctor-dialog" id="complete-dialog" aria-labelledby="complete-title">
+    <form id="complete-form">
+      <div class="doctor-dialog-heading">
+        <h2 id="complete-title">Completar consulta</h2>
+        <button type="button" class="doctor-dialog-close" id="close-complete" aria-label="Cerrar">×</button>
+      </div>
+      <div id="complete-alert" class="alert" role="alert" style="display: none;"></div>
+      <div class="form-group">
+        <label for="complete-notes">Notas médicas / diagnóstico</label>
+        <textarea id="complete-notes" rows="4" placeholder="Escribe observaciones, diagnóstico o indicaciones..."></textarea>
+      </div>
+      <div class="doctor-dialog-actions">
+        <button type="button" class="btn-secondary" id="cancel-complete">Cancelar</button>
+        <button type="submit" class="btn-primary">Marcar como completada</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

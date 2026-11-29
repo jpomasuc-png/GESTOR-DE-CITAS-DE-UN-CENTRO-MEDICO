@@ -6,7 +6,7 @@
   <title>Reportes - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body class="admin-reports">
+<body class="admin-reports" data-page="admin-reportes">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -75,73 +75,15 @@
         <div class="reports-charts">
           <section class="card report-card" aria-labelledby="status-report-title">
             <h3 class="report-card-title" id="status-report-title">Citas por estado</h3>
-            <ul class="report-bars">
-              <li class="report-bar-row">
-                <span class="report-bar-label">Programada</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue" style="--bar-value:50%"></span></span>
-                <span class="report-bar-value">4</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Confirmada</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-green" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">En curso</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-amber" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Completada</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-gray" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Cancelada</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-red" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Reprogramada</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-purple zero" style="--bar-value:0%"></span></span>
-                <span class="report-bar-value">0</span>
-              </li>
+            <ul class="report-bars" id="report-status-bars">
+              <li class="report-bar-row"><span class="report-bar-label">Cargando...</span></li>
             </ul>
           </section>
 
           <section class="card report-card" aria-labelledby="specialty-report-title">
             <h3 class="report-card-title" id="specialty-report-title">Citas por especialidad</h3>
-            <ul class="report-bars">
-              <li class="report-bar-row">
-                <span class="report-bar-label">Medicina General</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue" style="--bar-value:38%"></span></span>
-                <span class="report-bar-value">3</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Cardiología</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue" style="--bar-value:25%"></span></span>
-                <span class="report-bar-value">2</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Pediatría</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Traumatología</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Ginecología</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue" style="--bar-value:13%"></span></span>
-                <span class="report-bar-value">1</span>
-              </li>
-              <li class="report-bar-row">
-                <span class="report-bar-label">Neurología</span>
-                <span class="report-bar-track"><span class="report-bar-fill bar-blue zero" style="--bar-value:0%"></span></span>
-                <span class="report-bar-value">0</span>
-              </li>
+            <ul class="report-bars" id="report-specialty-bars">
+              <li class="report-bar-row"><span class="report-bar-label">Cargando...</span></li>
             </ul>
           </section>
         </div>
@@ -151,19 +93,19 @@
           <div class="report-summary-grid">
             <article class="report-metric">
               <h4>Total citas</h4>
-              <p>8</p>
+              <p id="metric-total-citas">0</p>
             </article>
             <article class="report-metric">
               <h4>Pacientes activos</h4>
-              <p>3</p>
+              <p id="metric-pacientes-activos">0</p>
             </article>
             <article class="report-metric">
               <h4>Médicos activos</h4>
-              <p>5</p>
+              <p id="metric-medicos-activos">0</p>
             </article>
             <article class="report-metric">
               <h4>Tasa completación</h4>
-              <p>13%</p>
+              <p id="metric-tasa">0%</p>
             </article>
           </div>
         </section>
@@ -171,6 +113,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

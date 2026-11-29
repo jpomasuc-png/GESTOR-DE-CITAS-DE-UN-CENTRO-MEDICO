@@ -6,7 +6,7 @@
   <title>Mis Citas - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="paciente-citas">
 
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -77,73 +77,53 @@
             <p class="page-subtitle">Gestiona tus próximas consultas o revisa tu historial médico.</p>
           </div>
 
-          <h3 class="section-label">Próximas</h3>
-          <div class="card section-spacer">
-            <div class="list-item" id="cita-1">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Dr. Alejandro Torres</span>
-                  <span class="badge badge-blue" id="badge-1">Programada</span>
-                </div>
-                <p class="list-item-meta">Cardiología</p>
-                <p class="list-item-text">Electrocardiograma de rutina</p>
-                <p class="item-date">2026-10-12 — 10:00 AM</p>
-              </div>
-              <div class="list-item-actions" id="actions-1">
-                <button class="btn-secondary btn-sm" data-cita-action="reprogramar">Reprogramar</button>
-                <button class="btn-secondary btn-sm btn-danger-outline" onclick="cancelarCita('1')">Cancelar</button>
-              </div>
-            </div>
+          <div id="citas-feedback" class="alert" role="status" style="display: none;"></div>
 
-            <div class="list-item" id="cita-2">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Dra. Valentina Ríos</span>
-                  <span class="badge badge-blue" id="badge-2">Programada</span>
-                </div>
-                <p class="list-item-meta">Ginecología</p>
-                <p class="list-item-text">Control anual</p>
-                <p class="item-date">2026-10-15 — 11:30 AM</p>
-              </div>
-              <div class="list-item-actions" id="actions-2">
-                <button class="btn-secondary btn-sm" data-cita-action="reprogramar">Reprogramar</button>
-                <button class="btn-secondary btn-sm btn-danger-outline" onclick="cancelarCita('2')">Cancelar</button>
-              </div>
-            </div>
+          <h3 class="section-label">Próximas</h3>
+          <div class="card section-spacer" id="patient-upcoming-list">
+            <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando citas...</p></div></div>
           </div>
 
           <h3 class="section-label">Historial</h3>
-          <div class="card">
-            <div class="list-item">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Dra. Carmen Ruiz</span>
-                  <span class="badge badge-green">Completada</span>
-                </div>
-                <p class="list-item-meta">Medicina General</p>
-                <p class="list-item-text">Consulta de rutina</p>
-                <p class="list-item-meta"><em>"Se recetó vitamina D y hierro. Control en 3 semanas."</em></p>
-                <p class="item-date">2026-09-20 — 09:00 AM</p>
-              </div>
-            </div>
-
-            <div class="list-item">
-              <div class="list-item-body">
-                <div class="notification-head">
-                  <span class="list-item-title">Dr. Fernando Castillo</span>
-                  <span class="badge badge-red">Cancelada</span>
-                </div>
-                <p class="list-item-meta">Traumatología</p>
-                <p class="list-item-text">Revisión de rodilla</p>
-                <p class="item-date">2026-09-02 — 12:00 PM</p>
-              </div>
-            </div>
+          <div class="card" id="patient-history-list">
+            <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando historial...</p></div></div>
           </div>
         </div>
       </main>
     </div>
   </div>
 
+  <dialog class="doctor-dialog" id="reschedule-dialog" aria-labelledby="reschedule-title">
+    <form id="reschedule-form">
+      <div class="doctor-dialog-heading">
+        <h2 id="reschedule-title">Reprogramar cita</h2>
+        <button type="button" class="doctor-dialog-close" id="close-reschedule" aria-label="Cerrar">×</button>
+      </div>
+      <div id="reschedule-alert" class="alert" role="alert" style="display: none;"></div>
+      <div class="doctor-form-grid">
+        <div class="form-group">
+          <label for="reschedule-date">Nueva fecha *</label>
+          <input type="date" id="reschedule-date" required>
+        </div>
+        <div class="form-group">
+          <label for="reschedule-time">Nueva hora *</label>
+          <select id="reschedule-time" required>
+            <option value="">Selecciona una fecha</option>
+          </select>
+        </div>
+        <div class="form-group doctor-schedule-field">
+          <label for="reschedule-reason">Motivo (opcional)</label>
+          <input type="text" id="reschedule-reason" placeholder="Cambio de disponibilidad">
+        </div>
+      </div>
+      <div class="doctor-dialog-actions">
+        <button type="button" class="btn-secondary" id="cancel-reschedule">Cancelar</button>
+        <button type="submit" class="btn-primary">Guardar nueva fecha</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

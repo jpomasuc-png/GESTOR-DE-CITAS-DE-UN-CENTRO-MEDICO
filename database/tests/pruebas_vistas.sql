@@ -115,3 +115,59 @@ ORDER BY nombre_paciente;
 SELECT *
 FROM vw_vista_admin_medicosypacientes
 ORDER BY rol, nombre;
+
+-- ---------------------------------------------------------
+-- 8. Vista: vw_recordatorios_2h
+-- ---------------------------------------------------------
+SELECT
+    id_cita,
+    nombre_paciente,
+    nombre_medico,
+    fecha,
+    hora,
+    recordatorio_2h
+FROM vw_recordatorios_2h
+WHERE recordatorio_2h = 1;
+
+-- ---------------------------------------------------------
+-- 9. Vista: vw_historial_citas
+-- ---------------------------------------------------------
+SELECT
+    id_cita,
+    estado_ant,
+    estado_nuevo,
+    nombre_cambiado_por,
+    motivo,
+    cambiado_en
+FROM vw_historial_citas
+ORDER BY cambiado_en DESC, id_historial DESC;
+
+-- ---------------------------------------------------------
+-- 10. Vista: vw_disponibilidad_medico
+-- ---------------------------------------------------------
+SELECT
+    nombre_medico,
+    especialidad,
+    fecha,
+    hora_inicio,
+    hora_fin,
+    duracion_consulta_min,
+    slots_libres
+FROM vw_disponibilidad_medico
+WHERE id_medico = @id_medico_torres
+ORDER BY fecha ASC, hora_inicio ASC;
+
+-- ---------------------------------------------------------
+-- 11. Vista: vw_citas_admin
+-- ---------------------------------------------------------
+SELECT
+    id_cita,
+    fecha,
+    hora,
+    estado,
+    nombre_paciente,
+    nombre_medico,
+    especialidad,
+    permite_modificar
+FROM vw_citas_admin
+ORDER BY fecha DESC, hora DESC;

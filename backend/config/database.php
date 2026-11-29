@@ -1,19 +1,34 @@
 <?php
 declare(strict_types=1);
 
-use Dotenv\Dotenv;
-use Dotenv\Exception\InvalidFileException;
+$projectRoot = dirname(__DIR__, 2);
+$autoloadPath = $projectRoot . '/vendor/autoload.php';
 
-require_once dirname(__DIR__, 2) . '/vendor/autoload.php';
-
-try {
-    Dotenv::createImmutable(dirname(__DIR__, 2))->safeLoad();
-} catch (InvalidFileException $exception) {
-    error_log('Environment configuration file parse error: ' . $exception->getMessage());
-    throw new RuntimeException('La configuración local no es válida.', 0, $exception);
+if (is_file($autoloadPath)) {
+    require_once $autoloadPath;
 }
 
-function app_env(string $key): ?string
+$envPath = $projectRoot . '/.env';
+if (is_file($envPath) && is_readable($envPath)) {
+    $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+    foreach ($lines as $line) {
+        $trimmed = trim($line);
+        if ($trimmed === '' || $trimmed[0] === '#' || strpos($trimmed, '=') === false) {
+            continue;
+        }
+        [$key, $val] = explode('=', $trimmed, 2);
+        $key = trim($key);
+        $val = trim($val);
+        if (strlen($val) >= 2 && (($val[0] === '"' && substr($val, -1) === '"') || ($val[0] === "'" && substr($val, -1) === "'"))) {
+            $val = substr($val, 1, -1);
+        }
+        if ($key !== '' && getenv($key) === false && !array_key_exists($key, $_ENV) && !array_key_exists($key, $_SERVER)) {
+            $_ENV[$key] = $val;
+        }
+    }
+}
+
+function app_env(string $key, ?string $default = null): ?string
 {
     if (array_key_exists($key, $_ENV)) {
         return (string) $_ENV[$key];
@@ -24,29 +39,29 @@ function app_env(string $key): ?string
     }
 
     $value = getenv($key);
-    return $value === false ? null : $value;
+    if ($value !== false) {
+        return $value;
+    }
+
+    return $default;
 }
 
 function database_connection(): PDO
 {
-    $required = ['DB_HOST', 'DB_PORT', 'DB_NAME', 'DB_USER', 'DB_PASSWORD'];
-    $configuration = [];
-    foreach ($required as $key) {
-        $value = app_env($key);
-        if ($value === null) {
-            throw new RuntimeException('Falta configurar la conexion a la base de datos.');
-        }
-        $configuration[$key] = $value;
-    }
+    $host = app_env('DB_HOST', '127.0.0.1');
+    $port = app_env('DB_PORT', '3306');
+    $name = app_env('DB_NAME', 'sistema_citas');
+    $user = app_env('DB_USER', 'root');
+    $pass = app_env('DB_PASSWORD', '');
 
     $dsn = sprintf(
         'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-        $configuration['DB_HOST'],
-        $configuration['DB_PORT'],
-        $configuration['DB_NAME']
+        $host,
+        $port,
+        $name
     );
 
-    return new PDO($dsn, $configuration['DB_USER'], $configuration['DB_PASSWORD'], [
+    return new PDO($dsn, (string) $user, (string) $pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,

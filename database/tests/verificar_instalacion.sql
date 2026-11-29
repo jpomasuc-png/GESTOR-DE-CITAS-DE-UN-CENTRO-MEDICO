@@ -1,9 +1,7 @@
 USE sistema_citas;
 SET NAMES utf8mb4;
 
--- Verifica el instalador consolidado en MariaDB 10.4.
--- El instalador actual no declara triggers; 0 es el conteo comprobado
--- hasta completar las definiciones pendientes del punto 3.2.
+-- Verifica el instalador consolidado en MariaDB 10.4 (incluye los 5 triggers).
 DROP PROCEDURE IF EXISTS sp_verificar_instalacion_temporal;
 
 DELIMITER //
@@ -96,9 +94,9 @@ BEGIN
 
     SELECT 'tablas base' AS verificacion, v_tablas AS actual, 9 AS esperado, IF(v_tablas = 9, 'OK', 'ERROR') AS resultado
     UNION ALL SELECT 'funciones', v_funciones, 5, IF(v_funciones >= 5, 'OK', 'ERROR')
-    UNION ALL SELECT 'procedimientos', v_procedimientos, 22, IF(v_procedimientos >= 22, 'OK', 'ERROR')
-    UNION ALL SELECT 'vistas', v_vistas, 7, IF(v_vistas >= 7, 'OK', 'ERROR')
-    UNION ALL SELECT 'triggers del instalador actual', v_triggers, 0, IF(v_triggers = 0, 'OK', 'ERROR')
+    UNION ALL SELECT 'procedimientos', v_procedimientos, 32, IF(v_procedimientos >= 32, 'OK', 'ERROR')
+    UNION ALL SELECT 'vistas', v_vistas, 11, IF(v_vistas >= 11, 'OK', 'ERROR')
+    UNION ALL SELECT 'triggers del instalador actual', v_triggers, 5, IF(v_triggers = 5, 'OK', 'ERROR')
     UNION ALL SELECT 'usuarios demo', v_usuarios, 10, IF(v_usuarios = 10, 'OK', 'ERROR')
     UNION ALL SELECT 'tokens de recuperacion iniciales', v_tokens_recuperacion, 0, IF(v_tokens_recuperacion = 0, 'OK', 'ERROR')
     UNION ALL SELECT 'pacientes demo', v_pacientes, 4, IF(v_pacientes = 4, 'OK', 'ERROR')
@@ -117,8 +115,8 @@ BEGIN
     UNION ALL SELECT 'usuarios inactivos', v_inactivos, 1, IF(v_inactivos >= 1, 'OK', 'ERROR')
     UNION ALL SELECT 'medicos sin consultorio/duracion', v_medicos_invalidos, 0, IF(v_medicos_invalidos = 0, 'OK', 'ERROR');
 
-    IF v_tablas <> 9 OR v_funciones < 5 OR v_procedimientos < 22 OR v_vistas < 7
-       OR v_triggers <> 0 OR v_usuarios <> 10 OR v_tokens_recuperacion <> 0
+    IF v_tablas <> 9 OR v_funciones < 5 OR v_procedimientos < 32 OR v_vistas < 11
+       OR v_triggers <> 5 OR v_usuarios <> 10 OR v_tokens_recuperacion <> 0
        OR v_pacientes <> 4 OR v_medicos <> 5
        OR v_especialidades <> 5 OR v_horarios <> 26 OR v_citas <> 7 OR v_historial <> 6
        OR v_notificaciones <> 10 OR v_sin_notificaciones <> 0 OR v_estados <> 7

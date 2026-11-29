@@ -6,7 +6,7 @@
   <title>Mi perfil - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="medico-perfil">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -75,12 +75,14 @@
             <h2 class="page-title">Mi perfil</h2>
           </div>
 
+          <div id="doctor-profile-alert" class="alert" role="status" style="display: none;"></div>
+
           <section class="card profile-section">
             <div class="card-header profile-card-head">
-              <div class="user-avatar" aria-hidden="true">CR</div>
+              <div class="user-avatar" id="doc-avatar" aria-hidden="true">--</div>
               <div>
-                <p class="profile-card-name">Dra. Carmen Ruiz</p>
-                <p class="profile-card-meta">Medicina General</p>
+                <p class="profile-card-name" id="doc-name">Cargando...</p>
+                <p class="profile-card-meta" id="doc-spec-head"></p>
               </div>
               <span class="role-badge role-badge--doctor">Médico</span>
             </div>
@@ -91,27 +93,118 @@
             <div class="info-grid">
               <div class="info-block">
                 <span class="info-label">Correo</span>
-                <span class="info-value">medico@demo.com</span>
+                <span class="info-value" id="doc-email">-</span>
               </div>
               <div class="info-block">
                 <span class="info-label">Teléfono</span>
-                <span class="info-value">911-100-001</span>
+                <span class="info-value" id="doc-phone">-</span>
               </div>
               <div class="info-block">
                 <span class="info-label">Especialidad</span>
-                <span class="info-value">Medicina General</span>
+                <span class="info-value" id="doc-spec">-</span>
+              </div>
+              <div class="info-block">
+                <span class="info-label">Consultorio</span>
+                <span class="info-value" id="doc-room">-</span>
               </div>
               <div class="info-block">
                 <span class="info-label">Horario</span>
-                <span class="info-value">Lun–Vie 07:00–14:00</span>
+                <span class="info-value" id="doc-schedule">-</span>
               </div>
             </div>
+          </section>
+
+          <section class="card profile-section">
+            <div class="card-header">Actualizar datos profesionales</div>
+            <form class="card-body" id="doctor-profile-form">
+              <div class="form-grid form-grid--2">
+                <div class="form-group">
+                  <label for="edit-phone">Teléfono</label>
+                  <input type="tel" id="edit-phone" required>
+                </div>
+                <div class="form-group">
+                  <label for="edit-spec">Especialidad</label>
+                  <select id="edit-spec" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="edit-room">Consultorio</label>
+                  <input type="text" id="edit-room" required>
+                </div>
+                <div class="form-group">
+                  <label for="edit-duration">Duración consulta (min)</label>
+                  <input type="number" id="edit-duration" min="10" max="120" step="5" required>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-primary btn-sm">Guardar cambios</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card profile-section">
+            <div class="card-header">Configurar horario regular</div>
+            <form class="card-body" id="doctor-schedule-form">
+              <div class="form-grid form-grid--2">
+                <div class="form-group">
+                  <label for="sched-day">Día de la semana</label>
+                  <select id="sched-day" required>
+                    <option value="2">Lunes</option>
+                    <option value="3">Martes</option>
+                    <option value="4">Miércoles</option>
+                    <option value="5">Jueves</option>
+                    <option value="6">Viernes</option>
+                    <option value="7">Sábado</option>
+                    <option value="1">Domingo</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="sched-start">Hora inicio</label>
+                  <input type="time" id="sched-start" value="08:00" required>
+                </div>
+                <div class="form-group">
+                  <label for="sched-end">Hora fin</label>
+                  <input type="time" id="sched-end" value="14:00" required>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-secondary btn-sm">Guardar horario del día</button>
+              </div>
+            </form>
+          </section>
+
+          <section class="card profile-section">
+            <div class="card-header">Bloquear fecha / excepciones</div>
+            <form class="card-body" id="doctor-block-form">
+              <div class="form-grid form-grid--2">
+                <div class="form-group">
+                  <label for="block-date">Fecha</label>
+                  <input type="date" id="block-date" required>
+                </div>
+                <div class="form-group">
+                  <label for="block-reason">Motivo</label>
+                  <input type="text" id="block-reason" placeholder="Congreso médico / permiso" required>
+                </div>
+                <div class="form-group">
+                  <label for="block-start">Desde</label>
+                  <input type="time" id="block-start" value="08:00" required>
+                </div>
+                <div class="form-group">
+                  <label for="block-end">Hasta</label>
+                  <input type="time" id="block-end" value="14:00" required>
+                </div>
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-secondary btn-sm">Registrar bloqueo</button>
+              </div>
+            </form>
+            <div id="doctor-exceptions-list"></div>
           </section>
         </div>
       </main>
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

@@ -30,6 +30,7 @@ SET @id_paciente_carlos = (SELECT p.id_paciente FROM pacientes p JOIN usuarios u
 SET @id_paciente_maria = (SELECT p.id_paciente FROM pacientes p JOIN usuarios u ON u.id_usuario = p.id_usuario WHERE u.email = 'maria@gmail.com');
 SET @id_medico_torres = (SELECT m.id_medico FROM medicos m JOIN usuarios u ON u.id_usuario = m.id_usuario WHERE u.email = 'atorres@clinica.com');
 SET @id_medico_mendoza = (SELECT m.id_medico FROM medicos m JOIN usuarios u ON u.id_usuario = m.id_usuario WHERE u.email = 'lmendoza@clinica.com');
+SET @id_medico_castillo = (SELECT m.id_medico FROM medicos m JOIN usuarios u ON u.id_usuario = m.id_usuario WHERE u.email = 'castillo@clinica.com');
 SET @id_especialidad_cardiologia = (SELECT id_especialidad FROM especialidades WHERE nombre = 'Cardiología');
 SET @id_especialidad_pediatria = (SELECT id_especialidad FROM especialidades WHERE nombre = 'Pediatría');
 SET @id_especialidad_general = (SELECT id_especialidad FROM especialidades WHERE nombre = 'Medicina General');
@@ -55,20 +56,34 @@ CALL sp_registrar_cita(@id_paciente_ana, @id_medico_torres, @domingo, '10:00:00'
 CALL sp_registrar_cita(@id_paciente_maria, @id_medico_torres, @martes, '10:30:00', 'Control general');
 SET @cita_maria = LAST_INSERT_ID();
 
+-- PRUEBA 6 - EXITO: cita de referencia para validar choque de paciente
+CALL sp_registrar_cita(@id_paciente_maria, @id_medico_mendoza, @martes, '15:00:00', 'Cita de referencia de paciente');
+SET @cita_maria_mendoza = LAST_INSERT_ID();
+
+-- PRUEBA 7 - ERROR POR CHOQUE DE PACIENTE: mismo paciente en otra cita a la misma hora
+CALL sp_registrar_cita(@id_paciente_maria, @id_medico_castillo, @martes, '15:00:00', 'Choque de paciente');
+
+-- PRUEBA 8 - EXITO: segunda cita de referencia en otro horario
+CALL sp_registrar_cita(@id_paciente_maria, @id_medico_castillo, @martes, '16:00:00', 'Cita de referencia para reprogramacion');
+SET @cita_maria_castillo = LAST_INSERT_ID();
+
+-- PRUEBA 9 - ERROR POR CHOQUE DE PACIENTE AL REPROGRAMAR
+CALL sp_reprogramar_cita(@cita_maria_mendoza, @martes, '16:00:00', @id_usuario_maria, 'Reprogramacion con choque de paciente');
+
 -- ---------------------------------------------------------
 -- PRUEBAS PARA: sp_cancelar_cita
 -- ---------------------------------------------------------
 -- EXITO: Ana cancela su propia cita futura
-CALL sp_cancelar_cita(@cita_ana, @id_usuario_ana);
+CALL sp_cancelar_cita(@cita_ana, @id_usuario_ana, 'Cancelacion solicitada por el paciente');
 
 -- ERROR: intentar cancelar una cita ya cancelada
-CALL sp_cancelar_cita(@cita_ana, @id_usuario_ana);
+CALL sp_cancelar_cita(@cita_ana, @id_usuario_ana, NULL);
 
 -- ERROR: intentar cancelar una cita completada
-CALL sp_cancelar_cita(@id_cita_completada, @id_usuario_ana);
+CALL sp_cancelar_cita(@id_cita_completada, @id_usuario_ana, NULL);
 
 -- ERROR: un paciente no puede cancelar la cita de otro
-CALL sp_cancelar_cita(@cita_maria, @id_usuario_ana);
+CALL sp_cancelar_cita(@cita_maria, @id_usuario_ana, NULL);
 
 -- COMPROBAR HISTORIAL DE CAMBIO DE ESTADO
 SELECT *
@@ -79,17 +94,17 @@ ORDER BY cambiado_en DESC;
 -- PRUEBAS PARA: sp_reprogramar_cita
 -- ---------------------------------------------------------
 -- PRUEBA 1 - EXITO: mover la cita de Maria del martes al jueves
-CALL sp_reprogramar_cita(@cita_maria, @jueves, '11:00:00', @id_usuario_maria);
+CALL sp_reprogramar_cita(@cita_maria, @jueves, '11:00:00', @id_usuario_maria, 'Reprogramacion solicitada');
 
 -- PRUEBA 2 - ERROR DE ESTADO: cita completada, no se puede reprogramar
-CALL sp_reprogramar_cita(@id_cita_completada, @jueves, '12:00:00', @id_usuario_ana);
+CALL sp_reprogramar_cita(@id_cita_completada, @jueves, '12:00:00', @id_usuario_ana, NULL);
 
 -- PRUEBA 3 - ERROR POR CHOQUE: intentar reprogramar a un horario ocupado
 INSERT INTO citas (id_paciente, id_medico, fecha, hora, motivo, estado)
 VALUES (@id_paciente_ana, @id_medico_torres, @jueves, '11:30:00', 'Prueba de choque', 'programada');
 SET @cita_bloqueo = LAST_INSERT_ID();
 
-CALL sp_reprogramar_cita(@cita_maria, @jueves, '11:30:00', @id_usuario_maria);
+CALL sp_reprogramar_cita(@cita_maria, @jueves, '11:30:00', @id_usuario_maria, NULL);
 
 -- ---------------------------------------------------------
 -- PRUEBAS PARA: sp_listar_medicos_por_especialidad
@@ -275,16 +290,73 @@ CALL sp_cambiar_estado_usuario(@nuevo_usuario_medico, 5);
 -- PRUEBAS PARA: sp_admin_cambiar_estado_cita
 -- ---------------------------------------------------------
 -- ERROR esperado: no se permite volver de en_curso a confirmada.
-CALL sp_admin_cambiar_estado_cita(@cita_maria, 'confirmada', @id_usuario_admin);
-CALL sp_admin_cambiar_estado_cita(@cita_maria, 'completada', @id_usuario_admin);
+CALL sp_admin_cambiar_estado_cita(@cita_maria, 'confirmada', @id_usuario_admin, NULL, NULL);
+CALL sp_admin_cambiar_estado_cita(@cita_maria, 'completada', @id_usuario_admin, 'Consulta finalizada', 'Paciente estable');
+
+-- ERROR: una cita completada es un estado terminal
+CALL sp_admin_cambiar_estado_cita(@cita_maria, 'cancelada', @id_usuario_admin, 'Intento invalido', NULL);
 
 -- ERROR: un usuario paciente no es administrador
-CALL sp_admin_cambiar_estado_cita(@cita_maria, 'cancelada', @id_usuario_ana);
+CALL sp_admin_cambiar_estado_cita(@cita_maria, 'cancelada', @id_usuario_ana, NULL, NULL);
 
 -- ---------------------------------------------------------
 -- PRUEBAS PARA: sp_obtener_reportes_estadisticos
 -- ---------------------------------------------------------
 CALL sp_obtener_reportes_estadisticos();
+
+-- ---------------------------------------------------------
+-- PRUEBAS PARA: procedimientos de lectura agregados
+-- ---------------------------------------------------------
+CALL sp_listar_especialidades();
+CALL sp_listar_medicos(@id_especialidad_cardiologia, 1);
+CALL sp_listar_medicos(NULL, 1);
+CALL sp_listar_citas_admin(CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), NULL, NULL, NULL);
+CALL sp_listar_citas_admin(NULL, NULL, 'programada', @id_medico_torres, NULL);
+CALL sp_listar_horarios_medico(@id_medico_torres);
+CALL sp_listar_excepciones_medico(@id_medico_torres);
+CALL sp_buscar_pacientes('ana');
+CALL sp_buscar_medicos('Torres');
+
+-- ---------------------------------------------------------
+-- PRUEBAS PARA: procedimientos de escritura agregados
+-- ---------------------------------------------------------
+CALL sp_actualizar_datos_usuario(
+    @id_usuario_maria,
+    'Maria Fernandez Actualizada',
+    'maria@gmail.com',
+    '987654999'
+);
+
+SELECT id_usuario, nombre, email, telefono
+FROM usuarios
+WHERE id_usuario = @id_usuario_maria;
+
+-- ERROR: correo invalido
+CALL sp_actualizar_datos_usuario(@id_usuario_maria, 'Maria', 'correo-invalido', '987654999');
+
+CALL sp_actualizar_perfil_medico(
+    @id_medico_torres,
+    '987650000',
+    @id_especialidad_cardiologia,
+    'Consultorio 111',
+    30
+);
+
+SELECT id_medico, id_especialidad, consultorio, duracion_consulta_min
+FROM medicos
+WHERE id_medico = @id_medico_torres;
+
+SET @id_excepcion_prueba = (
+    SELECT id_horario
+    FROM horarios_medicos
+    WHERE id_medico = @id_medico_torres AND tipo = 'excepcion'
+    ORDER BY id_horario DESC
+    LIMIT 1
+);
+CALL sp_eliminar_excepcion_horario(@id_excepcion_prueba, @id_medico_torres);
+
+-- ERROR: la excepcion ya no existe
+CALL sp_eliminar_excepcion_horario(@id_excepcion_prueba, @id_medico_torres);
 
 -- ====================================================================
 -- PRUEBAS DE FUNCIONES

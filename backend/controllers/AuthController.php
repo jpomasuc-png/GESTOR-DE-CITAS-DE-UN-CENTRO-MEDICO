@@ -1,19 +1,111 @@
 <?php
 declare(strict_types=1);
 
-use PHPMailer\PHPMailer\Exception as MailException;
-use PHPMailer\PHPMailer\PHPMailer;
-
 final class AuthController
 {
     private const GENERIC_REQUEST_MESSAGE =
         'Si el correo corresponde a una cuenta activa, recibirás instrucciones para restablecer la contraseña.';
 
     private PDO $database;
+    private Usuario $usuarioModel;
 
     public function __construct(PDO $database)
     {
         $this->database = $database;
+        $this->usuarioModel = new Usuario($database);
+    }
+
+    public function login(array $payload): array
+    {
+        $email = strtolower(trim((string) ($payload['email'] ?? '')));
+        $password = (string) ($payload['password'] ?? '');
+
+        if ($email === '' || $password === '') {
+            throw new InvalidArgumentException('Por favor, completa todos los campos.');
+        }
+
+        $user = $this->usuarioModel->findByEmail($email);
+        if (!$user || !password_verify($password, (string) $user['password_hash'])) {
+            throw new InvalidArgumentException('Correo o contraseña incorrectos.');
+        }
+
+        if ((int) $user['activo'] !== 1) {
+            throw new InvalidArgumentException('Tu cuenta está inactiva. Contacta al administrador.');
+        }
+
+        AuthMiddleware::loginUser($user);
+
+        $redirectMap = [
+            'admin' => '../admin/dashboard.html',
+            'medico' => '../medico/dashboard.html',
+            'paciente' => '../paciente/dashboard.html',
+        ];
+
+        return [
+            'message' => 'Inicio de sesión exitoso.',
+            'user' => AuthMiddleware::currentUser(),
+            'redirect' => $redirectMap[$user['rol']] ?? '../paciente/dashboard.html',
+        ];
+    }
+
+    public function register(array $payload): array
+    {
+        $nombre = trim((string) ($payload['nombre'] ?? ''));
+        $dni = trim((string) ($payload['dni'] ?? ''));
+        $telefono = trim((string) ($payload['telefono'] ?? ''));
+        $email = strtolower(trim((string) ($payload['email'] ?? '')));
+        $password = (string) ($payload['password'] ?? '');
+
+        if ($nombre === '' || $dni === '' || $email === '' || $password === '') {
+            throw new InvalidArgumentException('Todos los campos obligatorios deben estar completos.');
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new InvalidArgumentException('Ingresa un correo electrónico válido.');
+        }
+
+        if (strlen($dni) < 6 || strlen($dni) > 20) {
+            throw new InvalidArgumentException('El DNI debe tener entre 6 y 20 caracteres.');
+        }
+
+        if ($telefono !== '' && (strlen($telefono) < 6 || strlen($telefono) > 20)) {
+            throw new InvalidArgumentException('El teléfono debe tener entre 6 y 20 caracteres.');
+        }
+
+        if (strlen($password) < 6) {
+            throw new InvalidArgumentException('La contraseña debe tener al menos 6 caracteres.');
+        }
+
+        $passwordHash = password_hash($password, PASSWORD_DEFAULT);
+        $this->usuarioModel->registerPaciente($nombre, $email, $passwordHash, $telefono, $dni);
+
+        return ['message' => 'Cuenta creada correctamente. Ya puedes iniciar sesión.'];
+    }
+
+    public function logout(): array
+    {
+        AuthMiddleware::logout();
+        return ['message' => 'Sesión cerrada correctamente.'];
+    }
+
+    public function me(): array
+    {
+        $sessionUser = AuthMiddleware::requireAuth();
+        $freshUser = $this->usuarioModel->findById((int) $sessionUser['id_usuario']);
+        if (!$freshUser || (int) $freshUser['activo'] !== 1) {
+            AuthMiddleware::logout();
+            api_response(401, ['message' => 'Tu sesión ya no es válida.']);
+        }
+
+        AuthMiddleware::updateSessionUser([
+            'nombre' => (string) $freshUser['nombre'],
+            'email' => (string) $freshUser['email'],
+            'rol' => (string) $freshUser['rol'],
+            'id_paciente' => isset($freshUser['id_paciente']) ? (int) $freshUser['id_paciente'] : null,
+            'id_medico' => isset($freshUser['id_medico']) ? (int) $freshUser['id_medico'] : null,
+        ]);
+
+        return ['user' => AuthMiddleware::currentUser()];
     }
 
     public function requestPasswordReset(string $email): array
@@ -21,6 +113,10 @@ final class AuthController
         $email = strtolower(trim($email));
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new InvalidArgumentException('Ingresa un correo electrónico válido.');
+        }
+
+        if (!class_exists('PHPMailer\\PHPMailer\\PHPMailer')) {
+            throw new RuntimeException('PHPMailer no está instalado (ejecuta composer install).');
         }
 
         $smtp = $this->smtpConfiguration();
@@ -82,7 +178,7 @@ final class AuthController
 
         try {
             $this->sendResetEmail($smtp, $account, $token);
-        } catch (MailException $exception) {
+        } catch (Throwable $exception) {
             error_log('Password reset email delivery failed: ' . $exception->getMessage());
             $statement = $this->database->prepare(
                 'DELETE FROM password_reset_tokens WHERE token_hash = ?'
@@ -131,9 +227,7 @@ final class AuthController
 
             $statement = $this->database->prepare('CALL sp_actualizar_password(?, ?)');
             $statement->execute([$reset['email'], $passwordHash]);
-            while ($statement->nextRowset()) {
-            }
-            $statement->closeCursor();
+            drain_statement($statement);
 
             $statement = $this->database->prepare(
                 'UPDATE password_reset_tokens SET usado_en = NOW()
@@ -146,17 +240,7 @@ final class AuthController
             }
 
             $this->database->commit();
-        } catch (PDOException $exception) {
-            if ($this->database->inTransaction()) {
-                $this->database->rollBack();
-            }
-            throw $exception;
-        } catch (InvalidArgumentException $exception) {
-            if ($this->database->inTransaction()) {
-                $this->database->rollBack();
-            }
-            throw $exception;
-        } catch (RuntimeException $exception) {
+        } catch (Throwable $exception) {
             if ($this->database->inTransaction()) {
                 $this->database->rollBack();
             }
@@ -220,16 +304,15 @@ final class AuthController
             . '/frontend/views/auth/reset-password.html?token='
             . rawurlencode($token);
 
-        $mailer = new PHPMailer(true);
+        $mailerClass = 'PHPMailer\\PHPMailer\\PHPMailer';
+        $mailer = new $mailerClass(true);
         $mailer->isSMTP();
         $mailer->Host = $smtp['host'];
         $mailer->SMTPAuth = true;
         $mailer->Username = $smtp['username'];
         $mailer->Password = $smtp['password'];
         $mailer->Port = $smtp['port'];
-        $mailer->SMTPSecure = $smtp['encryption'] === 'ssl'
-            ? PHPMailer::ENCRYPTION_SMTPS
-            : PHPMailer::ENCRYPTION_STARTTLS;
+        $mailer->SMTPSecure = $smtp['encryption'] === 'ssl' ? 'ssl' : 'tls';
         $mailer->CharSet = 'UTF-8';
         $mailer->setFrom($smtp['from_email'], $smtp['from_name']);
         $mailer->addAddress($account['email'], $account['nombre']);

@@ -32,7 +32,9 @@ CREATE TABLE usuarios (
     activo        TINYINT(1)      NOT NULL DEFAULT 1,
   creado_en     DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id_usuario),
-    CONSTRAINT chk_usuarios_activo CHECK (activo IN (0, 1))
+    CONSTRAINT chk_usuarios_activo CHECK (activo IN (0, 1)),
+    CONSTRAINT chk_usuarios_dni CHECK (CHAR_LENGTH(TRIM(dni)) BETWEEN 6 AND 20),
+    CONSTRAINT chk_usuarios_telefono CHECK (telefono IS NULL OR CHAR_LENGTH(TRIM(telefono)) BETWEEN 6 AND 20)
 ) ENGINE=InnoDB;
 
 CREATE TABLE password_reset_tokens (
@@ -133,6 +135,7 @@ CREATE TABLE citas (
   motivo        TEXT          NOT NULL,
   notas_medico  TEXT,
     estado        ENUM('programada','confirmada','en_curso','completada','cancelada','reprogramada','no_asistio') NOT NULL DEFAULT 'programada',
+    reserva_activa TINYINT(1) AS (CASE WHEN estado IN ('programada','confirmada','en_curso','reprogramada') THEN 1 ELSE NULL END) PERSISTENT,
   creado_en     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   actualizado_en DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id_cita),
@@ -141,6 +144,7 @@ CREATE TABLE citas (
     INDEX idx_citas_medico_fecha_estado (id_medico, fecha, estado),
   INDEX idx_citas_paciente_fecha (id_paciente, fecha),
   INDEX idx_citas_estado (estado),
+    UNIQUE KEY uq_citas_reserva_activa (id_medico, fecha, hora, reserva_activa),
   CONSTRAINT fk_cita_paciente
     FOREIGN KEY (id_paciente) REFERENCES pacientes (id_paciente),
     CONSTRAINT fk_cita_medico
@@ -171,6 +175,8 @@ CREATE TABLE citas_historial (
   estado_ant    VARCHAR(20),
   estado_nuevo  VARCHAR(20)   NOT NULL,
   cambiado_por  INT,
+  motivo        VARCHAR(255),
+  observacion   TEXT,
   cambiado_en   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id_historial),
     INDEX idx_historial_cita_fecha (id_cita, cambiado_en),
@@ -449,6 +455,7 @@ BEGIN
     DECLARE v_horarios_validos INT DEFAULT 0;
     DECLARE v_dia_valido INT DEFAULT 0;
     DECLARE v_citas_existentes INT;
+    DECLARE v_citas_paciente INT DEFAULT 0;
     DECLARE v_excepciones INT DEFAULT 0;
     DECLARE v_usuario_activo INT DEFAULT 0;
     DECLARE v_medico_bloqueo INT;
@@ -551,6 +558,18 @@ BEGIN
         SET MESSAGE_TEXT = 'ERROR: El medico ya tiene una cita reservada en esa fecha y hora.';
     END IF;
 
+    SELECT COUNT(*) INTO v_citas_paciente
+    FROM citas
+    WHERE id_paciente = p_paciente_id
+      AND fecha = p_fecha
+      AND hora = p_hora
+      AND estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada');
+
+    IF v_citas_paciente > 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El paciente ya tiene una cita reservada en esa fecha y hora.';
+    END IF;
+
     INSERT INTO citas (id_paciente, id_medico, fecha, hora, motivo, estado)
     VALUES (p_paciente_id, p_medico_id, p_fecha, p_hora, p_motivo, 'programada');
 
@@ -567,7 +586,8 @@ DELIMITER //
 DROP PROCEDURE IF EXISTS sp_cancelar_cita;
 CREATE PROCEDURE sp_cancelar_cita (
     IN p_id_cita INT ,
-    IN p_id_usuario INT
+    IN p_id_usuario INT,
+    IN p_motivo VARCHAR(255)
 )
 BEGIN
     DECLARE v_estado_actual VARCHAR(20);
@@ -616,8 +636,8 @@ BEGIN
     END IF;
 
     UPDATE citas SET estado = 'cancelada' WHERE id_cita = p_id_cita;
-    INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por)
-    VALUES (p_id_cita, v_estado_actual, 'cancelada', p_id_usuario);
+    INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por, motivo)
+    VALUES (p_id_cita, v_estado_actual, 'cancelada', p_id_usuario, NULLIF(TRIM(p_motivo), ''));
 
     COMMIT;
 END //
@@ -635,14 +655,17 @@ CREATE PROCEDURE sp_reprogramar_cita (
     IN p_id_cita INT,
     IN p_nueva_fecha DATE,
     IN p_nueva_hora TIME,
-    IN p_id_usuario INT
+    IN p_id_usuario INT,
+    IN p_motivo VARCHAR(255)
 )
 BEGIN
     DECLARE v_estado_actual VARCHAR(20);
     DECLARE v_fecha_actual DATE;
     DECLARE v_hora_actual TIME;
     DECLARE v_id_medico INT;
+    DECLARE v_id_paciente INT;
     DECLARE v_choques INT;
+    DECLARE v_choques_paciente INT DEFAULT 0;
     DECLARE v_existe INT DEFAULT 0;
     DECLARE v_horario_valido INT DEFAULT 0;
     DECLARE v_excepcion INT DEFAULT 0;
@@ -657,7 +680,8 @@ BEGIN
 
     START TRANSACTION;
 
-    SELECT estado, fecha, hora, id_medico INTO v_estado_actual, v_fecha_actual, v_hora_actual, v_id_medico
+    SELECT estado, fecha, hora, id_medico, id_paciente
+    INTO v_estado_actual, v_fecha_actual, v_hora_actual, v_id_medico, v_id_paciente
     FROM citas WHERE id_cita = p_id_cita FOR UPDATE;
 
     IF v_estado_actual IS NULL THEN
@@ -738,12 +762,25 @@ BEGIN
         SET MESSAGE_TEXT = 'ERROR: El medico ya tiene una cita en ese nuevo horario.';
     END IF;
 
+    SELECT COUNT(*) INTO v_choques_paciente
+    FROM citas
+    WHERE id_paciente = v_id_paciente
+      AND fecha = p_nueva_fecha
+      AND hora = p_nueva_hora
+      AND id_cita <> p_id_cita
+      AND estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada');
+
+    IF v_choques_paciente > 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El paciente ya tiene una cita en ese nuevo horario.';
+    END IF;
+
     UPDATE citas
     SET fecha = p_nueva_fecha, hora = p_nueva_hora, estado = 'reprogramada'
     WHERE id_cita = p_id_cita;
 
-    INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por)
-    VALUES (p_id_cita, v_estado_actual, 'reprogramada', p_id_usuario);
+    INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por, motivo)
+    VALUES (p_id_cita, v_estado_actual, 'reprogramada', p_id_usuario, NULLIF(TRIM(p_motivo), ''));
 
     COMMIT;
 END //
@@ -912,6 +949,10 @@ BEGIN
     -- 2. Crear perfil inicial en la tabla pacientes
     INSERT INTO pacientes (id_usuario)
     VALUES (v_id_usuario);
+
+    -- 3. Crear configuración predeterminada de notificaciones (compatible con trg_usuarios_after_insert)
+    INSERT IGNORE INTO notificaciones_config (id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h)
+    VALUES (v_id_usuario, 1, 0, 1, 0);
 
     COMMIT;
 END //
@@ -1382,7 +1423,7 @@ DROP PROCEDURE IF EXISTS sp_obtener_metricas_dashboard_admin;
 CREATE PROCEDURE sp_obtener_metricas_dashboard_admin ()
 BEGIN
     SELECT
-        COALESCE(SUM(CASE WHEN fecha = CURDATE() THEN 1 ELSE 0 END), 0) AS citas_hoy,
+        COALESCE(SUM(CASE WHEN fecha = CURDATE() AND estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada') THEN 1 ELSE 0 END), 0) AS citas_hoy,
         COALESCE(SUM(CASE WHEN TIMESTAMP(fecha, hora) >= NOW() AND estado IN ('programada', 'confirmada', 'reprogramada') THEN 1 ELSE 0 END), 0) AS citas_pendientes,
         (SELECT COUNT(*) FROM pacientes) AS total_pacientes,
         COALESCE(SUM(CASE WHEN estado = 'cancelada' THEN 1 ELSE 0 END), 0) AS citas_canceladas
@@ -1436,6 +1477,10 @@ BEGIN
     INSERT INTO medicos (id_usuario, id_especialidad, consultorio, duracion_consulta_min)
     VALUES (v_id_usuario, p_id_especialidad, TRIM(p_consultorio), p_duracion_consulta_min);
 
+    -- 3. Crear configuración predeterminada de notificaciones (compatible con trg_usuarios_after_insert)
+    INSERT IGNORE INTO notificaciones_config (id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h)
+    VALUES (v_id_usuario, 1, 0, 1, 0);
+
     COMMIT;
 END //
 
@@ -1485,10 +1530,13 @@ DROP PROCEDURE IF EXISTS sp_admin_cambiar_estado_cita;
 CREATE PROCEDURE sp_admin_cambiar_estado_cita (
     IN p_id_cita INT,
     IN p_nuevo_estado ENUM('programada','confirmada','en_curso','completada','cancelada','reprogramada','no_asistio'),
-    IN p_id_admin INT
+    IN p_id_admin INT,
+    IN p_motivo VARCHAR(255),
+    IN p_observacion TEXT
 )
 BEGIN
     DECLARE v_estado_ant VARCHAR(20);
+    DECLARE v_transicion_valida TINYINT DEFAULT 0;
 
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
@@ -1516,13 +1564,35 @@ BEGIN
         SET MESSAGE_TEXT = 'ERROR: La cita no existe.';
     END IF;
 
+    IF v_estado_ant = p_nuevo_estado THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: La cita ya se encuentra en ese estado.';
+    END IF;
+
+    IF (v_estado_ant = 'programada'
+            AND p_nuevo_estado IN ('confirmada', 'en_curso', 'cancelada', 'reprogramada', 'no_asistio'))
+       OR (v_estado_ant = 'confirmada'
+            AND p_nuevo_estado IN ('en_curso', 'cancelada', 'reprogramada', 'no_asistio'))
+       OR (v_estado_ant = 'reprogramada'
+            AND p_nuevo_estado IN ('programada', 'confirmada', 'en_curso', 'cancelada', 'no_asistio'))
+       OR (v_estado_ant = 'en_curso'
+            AND p_nuevo_estado IN ('completada', 'no_asistio')) THEN
+        SET v_transicion_valida = 1;
+    END IF;
+
+    IF v_transicion_valida = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Transicion de estado no permitida.';
+    END IF;
+
     UPDATE citas
     SET estado = p_nuevo_estado
     WHERE id_cita = p_id_cita;
 
     -- Registrar la auditoría realizada por el administrador
-    INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por)
-    VALUES (p_id_cita, v_estado_ant, p_nuevo_estado, p_id_admin);
+    INSERT INTO citas_historial (id_cita, estado_ant, estado_nuevo, cambiado_por, motivo, observacion)
+    VALUES (p_id_cita, v_estado_ant, p_nuevo_estado, p_id_admin,
+            NULLIF(TRIM(p_motivo), ''), NULLIF(TRIM(p_observacion), ''));
 
     COMMIT;
 END //
@@ -1554,6 +1624,354 @@ BEGIN
     LEFT JOIN medicos m ON e.id_especialidad = m.id_especialidad
     LEFT JOIN citas c ON m.id_medico = c.id_medico
     GROUP BY e.id_especialidad, e.nombre;
+END //
+
+DELIMITER ;
+
+
+-- ─────────────────────────────────────────────────────────────
+-- 23. PROCEDIMIENTO ALMACENADO: Listar especialidades
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_listar_especialidades;
+CREATE PROCEDURE sp_listar_especialidades ()
+BEGIN
+    SELECT id_especialidad, nombre
+    FROM especialidades
+    ORDER BY nombre;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 24. PROCEDIMIENTO ALMACENADO: Listar medicos con especialidad y horarios
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_listar_medicos;
+CREATE PROCEDURE sp_listar_medicos (
+    IN p_id_especialidad TINYINT,
+    IN p_solo_activos TINYINT(1)
+)
+BEGIN
+    SELECT
+        m.id_medico,
+        u.nombre AS nombre_medico,
+        u.email,
+        u.telefono,
+        u.activo,
+        e.nombre AS especialidad,
+        m.consultorio,
+        m.duracion_consulta_min,
+        GROUP_CONCAT(
+            CASE WHEN hm.tipo = 'regular' AND hm.activo = 1 THEN
+                CONCAT(
+                    ELT(hm.dia_semana, 'Dom', 'Lun', 'Mar', 'Mie', 'Jue', 'Vie', 'Sab'),
+                    ' ', TIME_FORMAT(hm.hora_inicio, '%H:%i'), '-', TIME_FORMAT(hm.hora_fin, '%H:%i')
+                )
+            END
+            ORDER BY hm.dia_semana SEPARATOR '; '
+        ) AS horarios
+    FROM medicos m
+    INNER JOIN usuarios u ON u.id_usuario = m.id_usuario
+    INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad
+    LEFT JOIN horarios_medicos hm ON hm.id_medico = m.id_medico
+    WHERE (p_id_especialidad IS NULL OR m.id_especialidad = p_id_especialidad)
+      AND (p_solo_activos IS NULL OR p_solo_activos = 0 OR u.activo = 1)
+    GROUP BY m.id_medico, u.nombre, u.email, u.telefono, u.activo,
+             e.nombre, m.consultorio, m.duracion_consulta_min
+    ORDER BY u.nombre;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 25. PROCEDIMIENTO ALMACENADO: Listar citas para el administrador
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_listar_citas_admin;
+CREATE PROCEDURE sp_listar_citas_admin (
+    IN p_fecha_inicio DATE,
+    IN p_fecha_fin DATE,
+    IN p_estado VARCHAR(20),
+    IN p_id_medico INT,
+    IN p_id_paciente INT
+)
+BEGIN
+    SELECT
+        c.id_cita,
+        c.fecha,
+        c.hora,
+        c.estado,
+        c.motivo,
+        c.notas_medico,
+        c.creado_en,
+        c.actualizado_en,
+        p.id_paciente,
+        u_pac.nombre AS nombre_paciente,
+        u_pac.dni AS dni_paciente,
+        u_pac.telefono AS telefono_paciente,
+        m.id_medico,
+        u_med.nombre AS nombre_medico,
+        e.nombre AS especialidad
+    FROM citas c
+    INNER JOIN pacientes p ON p.id_paciente = c.id_paciente
+    INNER JOIN usuarios u_pac ON u_pac.id_usuario = p.id_usuario
+    INNER JOIN medicos m ON m.id_medico = c.id_medico
+    INNER JOIN usuarios u_med ON u_med.id_usuario = m.id_usuario
+    INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad
+    WHERE (p_fecha_inicio IS NULL OR c.fecha >= p_fecha_inicio)
+      AND (p_fecha_fin IS NULL OR c.fecha <= p_fecha_fin)
+      AND (p_estado IS NULL OR TRIM(p_estado) = '' OR c.estado = p_estado)
+      AND (p_id_medico IS NULL OR c.id_medico = p_id_medico)
+      AND (p_id_paciente IS NULL OR c.id_paciente = p_id_paciente)
+    ORDER BY c.fecha DESC, c.hora DESC;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 26. PROCEDIMIENTO ALMACENADO: Listar horarios de un medico
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_listar_horarios_medico;
+CREATE PROCEDURE sp_listar_horarios_medico (
+    IN p_id_medico INT
+)
+BEGIN
+    SELECT
+        hm.id_horario,
+        hm.tipo,
+        hm.dia_semana,
+        CASE hm.dia_semana
+            WHEN 1 THEN 'Domingo'
+            WHEN 2 THEN 'Lunes'
+            WHEN 3 THEN 'Martes'
+            WHEN 4 THEN 'Miercoles'
+            WHEN 5 THEN 'Jueves'
+            WHEN 6 THEN 'Viernes'
+            WHEN 7 THEN 'Sabado'
+        END AS dia_semana_nombre,
+        hm.fecha,
+        hm.hora_inicio,
+        hm.hora_fin,
+        hm.motivo,
+        hm.activo,
+        hm.creado_en
+    FROM horarios_medicos hm
+    WHERE hm.id_medico = p_id_medico
+    ORDER BY hm.tipo DESC, hm.dia_semana, hm.fecha, hm.hora_inicio;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 27. PROCEDIMIENTO ALMACENADO: Listar excepciones de un medico
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_listar_excepciones_medico;
+CREATE PROCEDURE sp_listar_excepciones_medico (
+    IN p_id_medico INT
+)
+BEGIN
+    SELECT
+        hm.id_horario,
+        hm.fecha,
+        hm.hora_inicio,
+        hm.hora_fin,
+        hm.motivo,
+        hm.activo,
+        hm.creado_en
+    FROM horarios_medicos hm
+    WHERE hm.id_medico = p_id_medico
+      AND hm.tipo = 'excepcion'
+    ORDER BY hm.fecha, hm.hora_inicio;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 28. PROCEDIMIENTO ALMACENADO: Buscar pacientes
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_buscar_pacientes;
+CREATE PROCEDURE sp_buscar_pacientes (
+    IN p_texto VARCHAR(150)
+)
+BEGIN
+    DECLARE v_texto VARCHAR(150) DEFAULT CONCAT('%', COALESCE(TRIM(p_texto), ''), '%');
+
+    SELECT
+        p.id_paciente,
+        u.id_usuario,
+        u.nombre AS nombre_paciente,
+        u.email,
+        u.dni,
+        u.telefono,
+        u.activo,
+        p.fecha_nacimiento,
+        fn_calcular_edad(p.fecha_nacimiento) AS edad,
+        p.genero,
+        p.tipo_sangre
+    FROM pacientes p
+    INNER JOIN usuarios u ON u.id_usuario = p.id_usuario
+    WHERE u.nombre LIKE v_texto
+       OR u.email LIKE v_texto
+       OR u.dni LIKE v_texto
+       OR u.telefono LIKE v_texto
+    ORDER BY u.nombre;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 29. PROCEDIMIENTO ALMACENADO: Buscar medicos
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_buscar_medicos;
+CREATE PROCEDURE sp_buscar_medicos (
+    IN p_texto VARCHAR(150)
+)
+BEGIN
+    DECLARE v_texto VARCHAR(150) DEFAULT CONCAT('%', COALESCE(TRIM(p_texto), ''), '%');
+
+    SELECT
+        m.id_medico,
+        u.id_usuario,
+        u.nombre AS nombre_medico,
+        u.email,
+        u.dni,
+        u.telefono,
+        u.activo,
+        e.nombre AS especialidad,
+        m.consultorio,
+        m.duracion_consulta_min
+    FROM medicos m
+    INNER JOIN usuarios u ON u.id_usuario = m.id_usuario
+    INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad
+    WHERE u.nombre LIKE v_texto
+       OR u.email LIKE v_texto
+       OR u.dni LIKE v_texto
+       OR u.telefono LIKE v_texto
+       OR e.nombre LIKE v_texto
+    ORDER BY u.nombre;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 30. PROCEDIMIENTO ALMACENADO: Actualizar datos basicos del usuario
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_actualizar_datos_usuario;
+CREATE PROCEDURE sp_actualizar_datos_usuario (
+    IN p_id_usuario INT,
+    IN p_nombre VARCHAR(120),
+    IN p_email VARCHAR(150),
+    IN p_telefono VARCHAR(20)
+)
+BEGIN
+    IF p_id_usuario IS NULL
+       OR p_nombre IS NULL OR TRIM(p_nombre) = ''
+       OR p_email IS NULL OR TRIM(p_email) = '' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Nombre, correo y usuario son obligatorios.';
+    END IF;
+
+    IF TRIM(p_email) NOT LIKE '%_@_%._%' THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El correo electronico no es valido.';
+    END IF;
+
+    UPDATE usuarios
+    SET nombre = TRIM(p_nombre),
+        email = LOWER(TRIM(p_email)),
+        telefono = NULLIF(TRIM(p_telefono), '')
+    WHERE id_usuario = p_id_usuario;
+
+    IF ROW_COUNT() = 0 AND NOT EXISTS (
+        SELECT 1 FROM usuarios WHERE id_usuario = p_id_usuario
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El usuario no existe.';
+    END IF;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 31. PROCEDIMIENTO ALMACENADO: Actualizar perfil profesional del medico
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_actualizar_perfil_medico;
+CREATE PROCEDURE sp_actualizar_perfil_medico (
+    IN p_id_medico INT,
+    IN p_telefono VARCHAR(20),
+    IN p_id_especialidad TINYINT,
+    IN p_consultorio VARCHAR(120),
+    IN p_duracion_consulta_min SMALLINT UNSIGNED
+)
+BEGIN
+    DECLARE v_id_usuario INT;
+
+    IF p_id_medico IS NULL
+       OR p_id_especialidad IS NULL
+       OR p_consultorio IS NULL OR TRIM(p_consultorio) = ''
+       OR p_duracion_consulta_min IS NULL OR p_duracion_consulta_min = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Especialidad, consultorio y duracion son obligatorios.';
+    END IF;
+
+    SELECT id_usuario INTO v_id_usuario
+    FROM medicos
+    WHERE id_medico = p_id_medico;
+
+    IF v_id_usuario IS NULL THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: El medico no existe.';
+    END IF;
+
+    UPDATE usuarios
+    SET telefono = NULLIF(TRIM(p_telefono), '')
+    WHERE id_usuario = v_id_usuario;
+
+    UPDATE medicos
+    SET id_especialidad = p_id_especialidad,
+        consultorio = TRIM(p_consultorio),
+        duracion_consulta_min = p_duracion_consulta_min
+    WHERE id_medico = p_id_medico;
+END //
+
+DELIMITER ;
+
+-- ─────────────────────────────────────────────────────────────
+-- 32. PROCEDIMIENTO ALMACENADO: Eliminar una excepcion de horario
+-- ─────────────────────────────────────────────────────────────
+DELIMITER //
+
+DROP PROCEDURE IF EXISTS sp_eliminar_excepcion_horario;
+CREATE PROCEDURE sp_eliminar_excepcion_horario (
+    IN p_id_horario INT,
+    IN p_id_medico INT
+)
+BEGIN
+    DELETE FROM horarios_medicos
+    WHERE id_horario = p_id_horario
+      AND id_medico = p_id_medico
+      AND tipo = 'excepcion';
+
+    IF ROW_COUNT() = 0 THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: La excepcion no existe o no pertenece al medico.';
+    END IF;
 END //
 
 DELIMITER ;
@@ -1741,10 +2159,19 @@ SELECT DISTINCT
     p.id_paciente,
         u_pac.nombre AS nombre_paciente,
         u_pac.dni AS dni_paciente,
+        u_pac.email,
         u_pac.telefono AS telefono_paciente,
     fn_calcular_edad(p.fecha_nacimiento) AS edad_paciente,
     p.genero AS genero_paciente,
-    p.tipo_sangre
+    p.tipo_sangre,
+    (SELECT MAX(c2.fecha)
+     FROM citas c2
+     WHERE c2.id_medico = m.id_medico
+       AND c2.id_paciente = p.id_paciente) AS ultima_cita,
+    (SELECT COUNT(*)
+     FROM citas c3
+     WHERE c3.id_medico = m.id_medico
+       AND c3.id_paciente = p.id_paciente) AS total_citas
 FROM citas c
 INNER JOIN medicos m ON c.id_medico = m.id_medico
 INNER JOIN usuarios u_med ON m.id_usuario = u_med.id_usuario
@@ -1766,11 +2193,306 @@ SELECT
     u.nombre,
     u.email,
     u.telefono,
-    u.rol
+    u.dni,
+    u.rol,
+    u.activo,
+    u.creado_en,
+    m.id_medico,
+    e.nombre AS especialidad,
+    m.consultorio,
+    m.duracion_consulta_min
 FROM usuarios u
+LEFT JOIN medicos m ON m.id_usuario = u.id_usuario
+LEFT JOIN especialidades e ON e.id_especialidad = m.id_especialidad
 WHERE u.rol IN ('medico', 'paciente');
+
+-- ─────────────────────────────────────────────────────────────
+-- 8. VISTA: Recordatorios de las próximas 2 horas
+-- ─────────────────────────────────────────────────────────────
+DROP VIEW IF EXISTS vw_recordatorios_2h;
+CREATE VIEW vw_recordatorios_2h AS
+SELECT
+    c.id_cita,
+    c.fecha,
+    c.hora,
+    c.motivo,
+    c.estado,
+    u_pac.id_usuario AS id_usuario_paciente,
+    u_pac.nombre AS nombre_paciente,
+    u_pac.email AS email_paciente,
+    u_pac.telefono AS telefono_paciente,
+    u_med.nombre AS nombre_medico,
+    e.nombre AS especialidad,
+    nc.notif_email,
+    nc.notif_whatsapp,
+    nc.recordatorio_2h
+FROM citas c
+INNER JOIN pacientes p ON c.id_paciente = p.id_paciente
+INNER JOIN usuarios u_pac ON p.id_usuario = u_pac.id_usuario
+INNER JOIN medicos m ON c.id_medico = m.id_medico
+INNER JOIN usuarios u_med ON m.id_usuario = u_med.id_usuario
+INNER JOIN especialidades e ON m.id_especialidad = e.id_especialidad
+LEFT JOIN notificaciones_config nc ON u_pac.id_usuario = nc.id_usuario
+WHERE c.estado IN ('programada', 'confirmada', 'reprogramada')
+    AND TIMESTAMP(c.fecha, c.hora) >= NOW()
+    AND TIMESTAMP(c.fecha, c.hora) <= DATE_ADD(NOW(), INTERVAL 2 HOUR);
+
+-- ─────────────────────────────────────────────────────────────
+-- 9. VISTA: Historial de cambios de estado de las citas
+-- ─────────────────────────────────────────────────────────────
+DROP VIEW IF EXISTS vw_historial_citas;
+CREATE VIEW vw_historial_citas AS
+SELECT
+    h.id_historial,
+    h.id_cita,
+    c.fecha,
+    c.hora,
+    c.estado AS estado_actual,
+    h.estado_ant,
+    h.estado_nuevo,
+    h.cambiado_por,
+    u.nombre AS nombre_cambiado_por,
+    u.rol AS rol_cambiado_por,
+    h.motivo,
+    h.observacion,
+    h.cambiado_en
+FROM citas_historial h
+INNER JOIN citas c ON c.id_cita = h.id_cita
+LEFT JOIN usuarios u ON u.id_usuario = h.cambiado_por;
+
+-- ─────────────────────────────────────────────────────────────
+-- 10. VISTA: Disponibilidad agregada por médico y fecha (15 días)
+-- Muestra los bloques regulares y cuántos slots quedan libres.
+-- ─────────────────────────────────────────────────────────────
+DROP VIEW IF EXISTS vw_disponibilidad_medico;
+CREATE VIEW vw_disponibilidad_medico AS
+SELECT
+    m.id_medico,
+    u.nombre AS nombre_medico,
+    e.nombre AS especialidad,
+    d.fecha,
+    hm.hora_inicio,
+    hm.hora_fin,
+    m.duracion_consulta_min,
+    GREATEST(
+        FLOOR(
+            TIME_TO_SEC(TIMEDIFF(hm.hora_fin, hm.hora_inicio)) / 60
+            / m.duracion_consulta_min
+        ) - COUNT(c.id_cita),
+        0
+    ) AS slots_libres
+FROM medicos m
+INNER JOIN usuarios u ON u.id_usuario = m.id_usuario
+INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad
+INNER JOIN horarios_medicos hm
+    ON hm.id_medico = m.id_medico
+   AND hm.tipo = 'regular'
+   AND hm.activo = 1
+INNER JOIN (
+    SELECT CURDATE() AS fecha
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 2 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 3 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 4 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 5 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 6 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 7 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 8 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 9 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 10 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 11 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 12 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 13 DAY)
+    UNION ALL SELECT DATE_ADD(CURDATE(), INTERVAL 14 DAY)
+) d ON DAYOFWEEK(d.fecha) = hm.dia_semana
+LEFT JOIN citas c
+    ON c.id_medico = m.id_medico
+   AND c.fecha = d.fecha
+   AND c.estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada')
+WHERE u.activo = 1
+  AND NOT EXISTS (
+      SELECT 1
+      FROM horarios_medicos hx
+      WHERE hx.id_medico = m.id_medico
+        AND hx.tipo = 'excepcion'
+        AND hx.activo = 1
+        AND hx.fecha = d.fecha
+        AND hx.hora_inicio < hm.hora_fin
+        AND hx.hora_fin > hm.hora_inicio
+  )
+GROUP BY m.id_medico, u.nombre, e.nombre, d.fecha,
+         hm.hora_inicio, hm.hora_fin, m.duracion_consulta_min;
+
+-- ─────────────────────────────────────────────────────────────
+-- 11. VISTA: Citas con datos completos para el panel administrativo
+-- ─────────────────────────────────────────────────────────────
+DROP VIEW IF EXISTS vw_citas_admin;
+CREATE VIEW vw_citas_admin AS
+SELECT
+    c.id_cita,
+    c.fecha,
+    c.hora,
+    c.estado,
+    c.motivo,
+    c.notas_medico,
+    c.creado_en,
+    c.actualizado_en,
+    p.id_paciente,
+    u_pac.nombre AS nombre_paciente,
+    u_pac.dni AS dni_paciente,
+    u_pac.telefono AS telefono_paciente,
+    u_pac.email AS email_paciente,
+    m.id_medico,
+    u_med.nombre AS nombre_medico,
+    e.nombre AS especialidad,
+    m.consultorio,
+    CASE
+        WHEN c.estado IN ('programada', 'confirmada', 'reprogramada')
+         AND fn_validar_anticipacion_24h(c.fecha, c.hora) = 1 THEN 1
+        ELSE 0
+    END AS permite_modificar
+FROM citas c
+INNER JOIN pacientes p ON p.id_paciente = c.id_paciente
+INNER JOIN usuarios u_pac ON u_pac.id_usuario = p.id_usuario
+INNER JOIN medicos m ON m.id_medico = c.id_medico
+INNER JOIN usuarios u_med ON u_med.id_usuario = m.id_usuario
+INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad;
 -- =============================================================
--- TRIGGERS
--- El historial de cambios de estado se registra en los procedimientos.
--- No se crea un trigger AFTER UPDATE para evitar filas duplicadas.
+-- Consolidado desde database/06_triggers.sql
 -- =============================================================
+SET NAMES utf8mb4;
+USE sistema_citas;
+
+-- 1. Crear configuracion de notificaciones al insertar usuario
+DROP TRIGGER IF EXISTS trg_usuarios_after_insert;
+DELIMITER //
+CREATE TRIGGER trg_usuarios_after_insert
+AFTER INSERT ON usuarios
+FOR EACH ROW
+BEGIN
+    INSERT IGNORE INTO notificaciones_config
+        (id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h)
+    VALUES
+        (NEW.id_usuario, 1, 0, 1, 0);
+END //
+DELIMITER ;
+
+-- 2. Validar horario medico al insertar
+DROP TRIGGER IF EXISTS trg_horarios_before_insert;
+DELIMITER //
+CREATE TRIGGER trg_horarios_before_insert
+BEFORE INSERT ON horarios_medicos
+FOR EACH ROW
+BEGIN
+    IF NEW.hora_inicio >= NEW.hora_fin THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: La hora de inicio debe ser menor que la hora de fin.';
+    END IF;
+
+    IF NEW.tipo = 'regular'
+       AND (NEW.dia_semana IS NULL OR NEW.dia_semana NOT BETWEEN 1 AND 7 OR NEW.fecha IS NOT NULL) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Un horario regular requiere dia_semana (1-7) y fecha nula.';
+    END IF;
+
+    IF NEW.tipo = 'excepcion'
+       AND (NEW.fecha IS NULL OR NEW.dia_semana IS NOT NULL) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Una excepcion de horario requiere fecha y dia_semana nulo.';
+    END IF;
+END //
+DELIMITER ;
+
+-- 3. Validar horario medico al actualizar
+DROP TRIGGER IF EXISTS trg_horarios_before_update;
+DELIMITER //
+CREATE TRIGGER trg_horarios_before_update
+BEFORE UPDATE ON horarios_medicos
+FOR EACH ROW
+BEGIN
+    IF NEW.hora_inicio >= NEW.hora_fin THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: La hora de inicio debe ser menor que la hora de fin.';
+    END IF;
+
+    IF NEW.tipo = 'regular'
+       AND (NEW.dia_semana IS NULL OR NEW.dia_semana NOT BETWEEN 1 AND 7 OR NEW.fecha IS NOT NULL) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Un horario regular requiere dia_semana (1-7) y fecha nula.';
+    END IF;
+
+    IF NEW.tipo = 'excepcion'
+       AND (NEW.fecha IS NULL OR NEW.dia_semana IS NOT NULL) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: Una excepcion de horario requiere fecha y dia_semana nulo.';
+    END IF;
+END //
+DELIMITER ;
+
+-- 4. Validar transiciones de estado y regla de 24h en citas
+DROP TRIGGER IF EXISTS trg_citas_before_update;
+DELIMITER //
+CREATE TRIGGER trg_citas_before_update
+BEFORE UPDATE ON citas
+FOR EACH ROW
+BEGIN
+    DECLARE v_transicion_valida TINYINT DEFAULT 0;
+
+    IF OLD.estado IN ('completada', 'cancelada', 'no_asistio')
+       AND (NEW.estado <> OLD.estado OR NEW.fecha <> OLD.fecha OR NEW.hora <> OLD.hora) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'ERROR: No se puede modificar una cita en estado terminal.';
+    END IF;
+
+    IF NEW.estado <> OLD.estado THEN
+        IF (OLD.estado = 'programada'
+                AND NEW.estado IN ('confirmada', 'en_curso', 'completada', 'cancelada', 'reprogramada', 'no_asistio'))
+           OR (OLD.estado = 'confirmada'
+                AND NEW.estado IN ('en_curso', 'completada', 'cancelada', 'reprogramada', 'no_asistio'))
+           OR (OLD.estado = 'reprogramada'
+                AND NEW.estado IN ('programada', 'confirmada', 'en_curso', 'completada', 'cancelada', 'no_asistio'))
+           OR (OLD.estado = 'en_curso'
+                AND NEW.estado IN ('completada', 'no_asistio')) THEN
+            SET v_transicion_valida = 1;
+        END IF;
+
+        IF v_transicion_valida = 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'ERROR: Transicion de estado de cita no permitida.';
+        END IF;
+    END IF;
+
+    IF NEW.fecha <> OLD.fecha OR NEW.hora <> OLD.hora THEN
+        IF fn_validar_anticipacion_24h(OLD.fecha, OLD.hora) = 0
+           OR fn_validar_anticipacion_24h(NEW.fecha, NEW.hora) = 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'ERROR: No se puede reprogramar una cita con menos de 24 horas de anticipacion.';
+        END IF;
+    END IF;
+END //
+DELIMITER ;
+
+-- 5. Impedir desactivar o cambiar el rol del ultimo administrador activo
+DROP TRIGGER IF EXISTS trg_usuarios_before_update;
+DELIMITER //
+CREATE TRIGGER trg_usuarios_before_update
+BEFORE UPDATE ON usuarios
+FOR EACH ROW
+BEGIN
+    DECLARE v_otros_admins INT DEFAULT 0;
+
+    IF OLD.rol = 'admin' AND OLD.activo = 1
+       AND (NEW.rol <> 'admin' OR NEW.activo = 0) THEN
+        SELECT COUNT(*) INTO v_otros_admins
+        FROM usuarios
+        WHERE rol = 'admin'
+          AND activo = 1
+          AND id_usuario <> OLD.id_usuario;
+
+        IF v_otros_admins = 0 THEN
+            SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'ERROR: No se puede desactivar ni cambiar el rol del ultimo administrador activo.';
+        END IF;
+    END IF;
+END //
+DELIMITER ;

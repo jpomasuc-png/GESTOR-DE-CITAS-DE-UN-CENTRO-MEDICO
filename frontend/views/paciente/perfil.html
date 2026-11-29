@@ -6,7 +6,7 @@
   <title>Mi Perfil - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="paciente-perfil">
 
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -79,35 +79,63 @@
 
           <div class="card section-spacer">
             <div class="card-header">Información Clínica y Personal</div>
-            <form class="card-body" data-profile-form>
+            <form class="card-body" id="patient-profile-form">
+              <div id="profile-alert" class="alert" role="status" style="display: none;"></div>
+
               <div class="info-box info-box--neutral">
-                <p class="desc">El DNI y la Fecha de Nacimiento están vinculados a su historial clínico oficial y no pueden modificarse desde este panel.</p>
+                <p class="desc">El DNI está vinculado a su historial clínico oficial y no puede modificarse desde este panel.</p>
               </div>
 
               <div class="form-grid form-grid--2">
                 <div class="form-group">
                   <label for="dni">DNI</label>
-                  <input type="text" id="dni" value="12345678" disabled>
+                  <input type="text" id="dni" value="" disabled>
                 </div>
                 <div class="form-group">
                   <label for="nacimiento">Fecha de Nacimiento</label>
-                  <input type="date" id="nacimiento" value="1990-05-15" disabled>
+                  <input type="date" id="nacimiento" value="">
                 </div>
               </div>
 
               <div class="form-group">
                 <label for="nombre">Nombre Completo</label>
-                <input type="text" id="nombre" value="Ana María García" required>
+                <input type="text" id="nombre" value="" required>
               </div>
 
               <div class="form-grid form-grid--2">
                 <div class="form-group">
                   <label for="email">Correo Electrónico</label>
-                  <input type="email" id="email" value="paciente@demo.com" required>
+                  <input type="email" id="email" value="" required>
                 </div>
                 <div class="form-group">
                   <label for="telefono">Teléfono / WhatsApp</label>
-                  <input type="tel" id="telefono" value="987-654-321" required>
+                  <input type="tel" id="telefono" value="" required>
+                </div>
+              </div>
+
+              <div class="form-grid form-grid--2">
+                <div class="form-group">
+                  <label for="genero">Género</label>
+                  <select id="genero">
+                    <option value="">Seleccionar...</option>
+                    <option value="Masculino">Masculino</option>
+                    <option value="Femenino">Femenino</option>
+                    <option value="Otro">Otro</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="tipo_sangre">Tipo de Sangre</label>
+                  <select id="tipo_sangre">
+                    <option value="">Seleccionar...</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                  </select>
                 </div>
               </div>
 
@@ -121,6 +149,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

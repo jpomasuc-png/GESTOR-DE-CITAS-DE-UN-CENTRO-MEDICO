@@ -6,7 +6,7 @@
   <title>Agendar Cita - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="paciente-agendar">
 
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
@@ -77,9 +77,7 @@
             <p class="page-subtitle">Selecciona el especialista y el horario que mejor te convenga.</p>
           </div>
 
-          <div id="success-message" class="alert alert--success" role="status" style="display: none;">
-            ✓ Cita reservada exitosamente. Redirigiendo a tus citas...
-          </div>
+          <div id="book-message" class="alert alert--success" role="status" style="display: none;"></div>
 
           <div class="card">
             <div class="card-header">Formulario de reserva</div>
@@ -87,16 +85,13 @@
               <div class="form-group">
                 <label for="doctor">Médico / Especialista *</label>
                 <select id="doctor" required>
-                  <option value="">Seleccionar médico...</option>
-                  <option value="1">Dra. Carmen Ruiz — Medicina General</option>
-                  <option value="2">Dr. Alejandro Torres — Cardiología</option>
-                  <option value="3">Dra. Lucía Mendoza — Pediatría</option>
+                  <option value="">Cargando médicos...</option>
                 </select>
               </div>
 
               <div class="info-box" id="doctor-info" style="display: none;">
                 <p class="title" id="doc-specialty">Especialidad</p>
-                <p class="desc" id="doc-schedule">Horario: Lun-Vie 08:00 - 16:00</p>
+                <p class="desc" id="doc-schedule">Horario</p>
               </div>
 
               <div class="form-grid form-grid--2">
@@ -108,11 +103,7 @@
                 <div class="form-group">
                   <label for="time">Hora *</label>
                   <select id="time" required>
-                    <option value="">Seleccionar</option>
-                    <option value="08:00">08:00 AM</option>
-                    <option value="09:00">09:00 AM</option>
-                    <option value="10:00">10:00 AM</option>
-                    <option value="11:30">11:30 AM</option>
+                    <option value="">Selecciona médico y fecha</option>
                   </select>
                 </div>
               </div>
@@ -132,6 +123,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>
