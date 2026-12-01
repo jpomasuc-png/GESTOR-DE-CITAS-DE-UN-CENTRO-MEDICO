@@ -6,7 +6,7 @@ Este documento detalla los cambios realizados para conectar la base de datos Mar
 
 ## 1. Resumen general
 
-- **Diseño visual preservado:** Se mantuvo intacta la estética original y únicamente se añadió `margin: auto`, `max-height` y `overflow-y: auto` a `.doctor-dialog` en `frontend/assets/css/style.css` para que los modales (`<dialog>`) aparezcan centrados en pantalla y no pegados a la esquina superior izquierda (debido al reset global `* { margin: 0; }`).
+- **Mejora visual profesional sin alterar la estructura:** No se cambió la estructura HTML ni los layouts; se pulió [style.css](../frontend/assets/css/style.css) con tipografía `Plus Jakarta Sans` + `Inter` + `DM Mono`, paleta clínica azul-pizarra más refinada, elevación y sombras suaves en tarjetas y formularios, barra superior translúcida con píldora de fecha, panel de autenticación con profundidad visual y tarjeta elevada, tablas con encabezados y estados más limpios, modales centrados con backdrop desenfocado y barras de reportes con gradientes suaves.
 - **Sin páginas adicionales innecesarias:** Las 19 vistas existentes cubren todos los flujos de **Autenticación**, **Paciente**, **Médico** y **Administrador**. Solo se incorporaron modales nativos `<dialog>` reutilizando el estilo `.doctor-dialog` para reprogramar citas y registrar notas médicas al completar una consulta.
 - **Integración directa con la BD:** Todo el backend consume los procedimientos almacenados (`sp_*`), vistas (`vw_*`) y funciones (`fn_*`) definidos en `database/sistema_citas_completo.sql`, respaldados además por los **5 triggers** integrados desde `database/06_triggers.sql`.
 
@@ -110,7 +110,7 @@ Todas las vistas cargan ahora `../../assets/js/api.js` antes de `../../assets/js
   - `admin/citas.html`: filtro por todos los estados de la BD (incluyendo `reprogramada` y `no_asistio`) y cambio de estado validado por `sp_admin_cambiar_estado_cita`.
   - `admin/pacientes.html`: listado real con etiquetas de notificación y botón Activar/Desactivar.
   - `admin/medicos.html`: listado real con conteo de citas, botón Activar/Desactivar y modal "+ Agregar médico" conectado a `sp_registrar_medico` (con selector real de especialidades, DNI, consultorio, duración y horario).
-  - `admin/reportes.html`: barras porcentuales por estado y especialidad + resumen general calculados directamente desde la BD.
+  - `admin/reportes.html`: barras porcentuales por estado y especialidad, resumen general, **filtro por rango de fechas** (`Desde` / `Hasta`), tabla de **Rendimiento por médico** (total, completadas, activas, canceladas/no asistió y % de completación), **Exportar CSV** (compatible con Excel UTF-8) e **Imprimir / PDF** con estilos `@media print`.
 
 ---
 

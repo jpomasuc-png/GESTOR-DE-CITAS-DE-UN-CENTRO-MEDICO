@@ -1555,53 +1555,172 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const statusList = byId("report-status-bars");
       const specList = byId("report-specialty-bars");
+      const doctorsTbody = byId("report-doctors-tbody");
+      const filterForm = byId("report-filter-form");
+      const startInput = byId("report-start");
+      const endInput = byId("report-end");
+      const resetBtn = byId("report-reset");
+      const exportBtn = byId("report-export-csv");
+      const printBtn = byId("report-print");
+      const periodLabel = byId("report-period-label");
+      const feedback = byId("report-feedback");
 
-      try {
-        const data = await window.API.get("admin-reportes");
-        const resumen = data.resumen || {};
-        const totalCitas = Number(resumen.total_citas || 0);
+      let lastReportData = null;
 
-        if (byId("metric-total-citas")) byId("metric-total-citas").textContent = totalCitas;
-        if (byId("metric-pacientes-activos")) byId("metric-pacientes-activos").textContent = resumen.pacientes_activos ?? 0;
-        if (byId("metric-medicos-activos")) byId("metric-medicos-activos").textContent = resumen.medicos_activos ?? 0;
-        if (byId("metric-tasa")) byId("metric-tasa").textContent = `${Math.round(Number(resumen.tasa_completacion || 0))}%`;
+      async function loadReportes() {
+        hideAlert(feedback);
+        const fecha_inicio = startInput ? startInput.value : "";
+        const fecha_fin = endInput ? endInput.value : "";
 
-        const estadoCounts = new Map((data.por_estado || []).map((r) => [r.estado, Number(r.total_citas)]));
-        const order = ["programada", "confirmada", "en_curso", "completada", "cancelada", "reprogramada", "no_asistio"];
-        if (statusList) {
-          statusList.innerHTML = order
-            .map((estado) => {
-              const count = estadoCounts.get(estado) || 0;
-              const pct = totalCitas > 0 ? Math.round((count / totalCitas) * 100) : 0;
-              const meta = STATUS_META[estado] || { label: estado, bar: "bar-blue" };
-              return `
-                <li class="report-bar-row">
-                  <span class="report-bar-label">${escapeHtml(meta.label)}</span>
-                  <span class="report-bar-track"><span class="report-bar-fill ${meta.bar}${count === 0 ? " zero" : ""}" style="--bar-value:${pct}%"></span></span>
-                  <span class="report-bar-value">${count}</span>
-                </li>`;
-            })
-            .join("");
+        try {
+          const data = await window.API.get("admin-reportes", { fecha_inicio, fecha_fin });
+          lastReportData = data;
+
+          if (periodLabel) {
+            if (fecha_inicio && fecha_fin) {
+              periodLabel.textContent = `Período filtrado: ${fecha_inicio} al ${fecha_fin}`;
+            } else if (fecha_inicio) {
+              periodLabel.textContent = `Período filtrado: desde ${fecha_inicio}`;
+            } else if (fecha_fin) {
+              periodLabel.textContent = `Período filtrado: hasta ${fecha_fin}`;
+            } else {
+              periodLabel.textContent = "Mostrando histórico completo";
+            }
+          }
+
+          const resumen = data.resumen || {};
+          const totalCitas = Number(resumen.total_citas || 0);
+
+          if (byId("metric-total-citas")) byId("metric-total-citas").textContent = totalCitas;
+          if (byId("metric-pacientes-activos")) byId("metric-pacientes-activos").textContent = resumen.pacientes_activos ?? 0;
+          if (byId("metric-medicos-activos")) byId("metric-medicos-activos").textContent = resumen.medicos_activos ?? 0;
+          if (byId("metric-tasa")) byId("metric-tasa").textContent = `${Math.round(Number(resumen.tasa_completacion || 0))}%`;
+
+          const estadoCounts = new Map((data.por_estado || []).map((r) => [r.estado, Number(r.total_citas)]));
+          const order = ["programada", "confirmada", "en_curso", "completada", "cancelada", "reprogramada", "no_asistio"];
+          if (statusList) {
+            statusList.innerHTML = order
+              .map((estado) => {
+                const count = estadoCounts.get(estado) || 0;
+                const pct = totalCitas > 0 ? Math.round((count / totalCitas) * 100) : 0;
+                const meta = STATUS_META[estado] || { label: estado, bar: "bar-blue" };
+                return `
+                  <li class="report-bar-row">
+                    <span class="report-bar-label">${escapeHtml(meta.label)}</span>
+                    <span class="report-bar-track"><span class="report-bar-fill ${meta.bar}${count === 0 ? " zero" : ""}" style="--bar-value:${pct}%"></span></span>
+                    <span class="report-bar-value">${count}</span>
+                  </li>`;
+              })
+              .join("");
+          }
+
+          if (specList) {
+            const specs = data.por_especialidad || [];
+            specList.innerHTML = specs
+              .map((s) => {
+                const count = Number(s.total_citas || 0);
+                const pct = totalCitas > 0 ? Math.round((count / totalCitas) * 100) : 0;
+                return `
+                  <li class="report-bar-row">
+                    <span class="report-bar-label">${escapeHtml(s.especialidad)}</span>
+                    <span class="report-bar-track"><span class="report-bar-fill bar-blue${count === 0 ? " zero" : ""}" style="--bar-value:${pct}%"></span></span>
+                    <span class="report-bar-value">${count}</span>
+                  </li>`;
+              })
+              .join("");
+          }
+
+          if (doctorsTbody) {
+            const medicos = data.por_medico || [];
+            if (!medicos.length) {
+              doctorsTbody.innerHTML = '<tr><td colspan="7" class="doctor-data">No hay datos de médicos para este período.</td></tr>';
+            } else {
+              doctorsTbody.innerHTML = medicos
+                .map((m) => {
+                  const pct = Math.round(Number(m.tasa_completacion || 0));
+                  const badgeClass = pct >= 50 ? "badge-green" : pct > 0 ? "badge-amber" : "badge-gray";
+                  return `
+                    <tr>
+                      <td class="appointment-patient">${escapeHtml(m.nombre_medico)}</td>
+                      <td class="doctor-data">${escapeHtml(m.especialidad)}</td>
+                      <td class="doctor-count">${escapeHtml(m.total_citas)}</td>
+                      <td class="doctor-count">${escapeHtml(m.completadas)}</td>
+                      <td class="doctor-count">${escapeHtml(m.activas)}</td>
+                      <td class="doctor-count">${escapeHtml(m.canceladas)}</td>
+                      <td><span class="badge ${badgeClass}">${pct}%</span></td>
+                    </tr>`;
+                })
+                .join("");
+            }
+          }
+        } catch (err) {
+          showAlert(feedback, err.message, false);
         }
-
-        if (specList) {
-          const specs = data.por_especialidad || [];
-          specList.innerHTML = specs
-            .map((s) => {
-              const count = Number(s.total_citas || 0);
-              const pct = totalCitas > 0 ? Math.round((count / totalCitas) * 100) : 0;
-              return `
-                <li class="report-bar-row">
-                  <span class="report-bar-label">${escapeHtml(s.especialidad)}</span>
-                  <span class="report-bar-track"><span class="report-bar-fill bar-blue${count === 0 ? " zero" : ""}" style="--bar-value:${pct}%"></span></span>
-                  <span class="report-bar-value">${count}</span>
-                </li>`;
-            })
-            .join("");
-        }
-      } catch (err) {
-        if (statusList) statusList.innerHTML = `<li class="report-bar-row"><span class="report-bar-label">${escapeHtml(err.message)}</span></li>`;
       }
+
+      if (filterForm) {
+        filterForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          loadReportes();
+        });
+      }
+
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          if (startInput) startInput.value = "";
+          if (endInput) endInput.value = "";
+          loadReportes();
+        });
+      }
+
+      if (printBtn) {
+        printBtn.addEventListener("click", () => window.print());
+      }
+
+      if (exportBtn) {
+        exportBtn.addEventListener("click", () => {
+          if (!lastReportData) return;
+          const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+          const rows = [];
+          rows.push(["REPORTE GENERAL - CENTRO SALUD"]);
+          rows.push(["Periodo", periodLabel ? periodLabel.textContent : "Historico completo"]);
+          rows.push([]);
+          rows.push(["RESUMEN GENERAL"]);
+          rows.push(["Total citas", lastReportData.resumen.total_citas]);
+          rows.push(["Pacientes activos", lastReportData.resumen.pacientes_activos]);
+          rows.push(["Medicos activos", lastReportData.resumen.medicos_activos]);
+          rows.push(["Tasa completacion (%)", `${lastReportData.resumen.tasa_completacion}%`]);
+          rows.push([]);
+          rows.push(["CITAS POR ESTADO", "TOTAL"]);
+          (lastReportData.por_estado || []).forEach((r) => {
+            rows.push([STATUS_META[r.estado]?.label || r.estado, r.total_citas]);
+          });
+          rows.push([]);
+          rows.push(["CITAS POR ESPECIALIDAD", "TOTAL"]);
+          (lastReportData.por_especialidad || []).forEach((s) => {
+            rows.push([s.especialidad, s.total_citas]);
+          });
+          rows.push([]);
+          rows.push(["RENDIMIENTO POR MEDICO", "Especialidad", "Total citas", "Completadas", "Activas", "Canceladas/No asistio", "Completacion (%)"]);
+          (lastReportData.por_medico || []).forEach((m) => {
+            rows.push([m.nombre_medico, m.especialidad, m.total_citas, m.completadas, m.activas, m.canceladas, `${m.tasa_completacion}%`]);
+          });
+
+          const csv = "\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n");
+          const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          const stamp = new Date().toISOString().slice(0, 10);
+          link.href = url;
+          link.download = `reporte_citas_${stamp}.csv`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          URL.revokeObjectURL(url);
+        });
+      }
+
+      await loadReportes();
     })();
   }
 });

@@ -211,18 +211,106 @@ final class Cita
         ];
     }
 
-    public function getReportesAdmin(): array
+    public function getReportesAdmin(?string $fechaInicio = null, ?string $fechaFin = null): array
     {
-        $stmt = $this->db->query('CALL sp_obtener_reportes_estadisticos()');
-        $porEstado = $stmt->fetchAll();
-        $porEspecialidad = [];
-        if ($stmt->nextRowset()) {
-            $porEspecialidad = $stmt->fetchAll();
-        }
-        drain_statement($stmt);
+        $desde = $fechaInicio !== null && trim($fechaInicio) !== '' ? trim($fechaInicio) : null;
+        $hasta = $fechaFin !== null && trim($fechaFin) !== '' ? trim($fechaFin) : null;
 
-        $tasa = (float) $this->db->query('SELECT fn_obtener_tasa_completacion()')->fetchColumn();
-        $totalCitas = (int) $this->db->query('SELECT COUNT(*) FROM citas')->fetchColumn();
+        if ($desde !== null && $hasta !== null && $desde > $hasta) {
+            throw new InvalidArgumentException('La fecha de inicio no puede ser mayor que la fecha de fin.');
+        }
+
+        $dateCondsCitas = [];
+        $dateParams = [];
+        if ($desde !== null) {
+            $dateCondsCitas[] = 'fecha >= ?';
+            $dateParams[] = $desde;
+        }
+        if ($hasta !== null) {
+            $dateCondsCitas[] = 'fecha <= ?';
+            $dateParams[] = $hasta;
+        }
+
+        if ($desde === null && $hasta === null) {
+            $stmt = $this->db->query('CALL sp_obtener_reportes_estadisticos()');
+            $porEstado = $stmt->fetchAll();
+            $porEspecialidad = [];
+            if ($stmt->nextRowset()) {
+                $porEspecialidad = $stmt->fetchAll();
+            }
+            drain_statement($stmt);
+
+            $tasa = (float) $this->db->query('SELECT fn_obtener_tasa_completacion()')->fetchColumn();
+            $totalCitas = (int) $this->db->query('SELECT COUNT(*) FROM citas')->fetchColumn();
+        } else {
+            $whereSql = 'WHERE ' . implode(' AND ', $dateCondsCitas);
+            $onCitasSql = implode(' AND ', array_map(static fn(string $c): string => 'c.' . $c, $dateCondsCitas));
+
+            $stmtEst = $this->db->prepare(
+                "SELECT estado, COUNT(*) AS total_citas
+                 FROM vw_reporte_general_citas
+                 {$whereSql}
+                 GROUP BY estado"
+            );
+            $stmtEst->execute($dateParams);
+            $porEstado = $stmtEst->fetchAll();
+
+            $stmtEsp = $this->db->prepare(
+                "SELECT e.nombre AS especialidad, COUNT(c.id_cita) AS total_citas
+                 FROM especialidades e
+                 LEFT JOIN medicos m ON e.id_especialidad = m.id_especialidad
+                 LEFT JOIN citas c
+                   ON m.id_medico = c.id_medico AND {$onCitasSql}
+                 GROUP BY e.id_especialidad, e.nombre
+                 ORDER BY total_citas DESC, e.nombre ASC"
+            );
+            $stmtEsp->execute($dateParams);
+            $porEspecialidad = $stmtEsp->fetchAll();
+
+            $stmtTot = $this->db->prepare(
+                "SELECT COUNT(*) AS total,
+                        COALESCE(SUM(CASE WHEN estado = 'completada' THEN 1 ELSE 0 END), 0) AS completadas
+                 FROM citas
+                 {$whereSql}"
+            );
+            $stmtTot->execute($dateParams);
+            $totRow = $stmtTot->fetch() ?: ['total' => 0, 'completadas' => 0];
+            $totalCitas = (int) $totRow['total'];
+            $tasa = $totalCitas > 0 ? (((int) $totRow['completadas']) / $totalCitas) * 100 : 0.0;
+        }
+
+        $onMedJoin = empty($dateCondsCitas)
+            ? ''
+            : ' AND ' . implode(' AND ', array_map(static fn(string $c): string => 'c.' . $c, $dateCondsCitas));
+
+        $stmtMed = $this->db->prepare(
+            "SELECT
+                m.id_medico,
+                u.nombre AS nombre_medico,
+                e.nombre AS especialidad,
+                COUNT(c.id_cita) AS total_citas,
+                COALESCE(SUM(CASE WHEN c.estado = 'completada' THEN 1 ELSE 0 END), 0) AS completadas,
+                COALESCE(SUM(CASE WHEN c.estado IN ('programada', 'confirmada', 'en_curso', 'reprogramada') THEN 1 ELSE 0 END), 0) AS activas,
+                COALESCE(SUM(CASE WHEN c.estado IN ('cancelada', 'no_asistio') THEN 1 ELSE 0 END), 0) AS canceladas
+             FROM medicos m
+             INNER JOIN usuarios u ON u.id_usuario = m.id_usuario
+             INNER JOIN especialidades e ON e.id_especialidad = m.id_especialidad
+             LEFT JOIN citas c ON c.id_medico = m.id_medico{$onMedJoin}
+             GROUP BY m.id_medico, u.nombre, e.nombre
+             ORDER BY total_citas DESC, u.nombre ASC"
+        );
+        $stmtMed->execute($dateParams);
+        $porMedico = array_map(static function (array $row): array {
+            $tot = (int) $row['total_citas'];
+            $comp = (int) $row['completadas'];
+            $row['total_citas'] = $tot;
+            $row['completadas'] = $comp;
+            $row['activas'] = (int) $row['activas'];
+            $row['canceladas'] = (int) $row['canceladas'];
+            $row['tasa_completacion'] = $tot > 0 ? round(($comp / $tot) * 100, 1) : 0.0;
+            return $row;
+        }, $stmtMed->fetchAll());
+
         $pacientesActivos = (int) $this->db->query(
             'SELECT COUNT(*) FROM pacientes p INNER JOIN usuarios u ON u.id_usuario = p.id_usuario WHERE u.activo = 1'
         )->fetchColumn();
@@ -231,8 +319,13 @@ final class Cita
         )->fetchColumn();
 
         return [
+            'filtro' => [
+                'fecha_inicio' => $desde,
+                'fecha_fin' => $hasta,
+            ],
             'por_estado' => $porEstado,
             'por_especialidad' => $porEspecialidad,
+            'por_medico' => $porMedico,
             'resumen' => [
                 'total_citas' => $totalCitas,
                 'pacientes_activos' => $pacientesActivos,

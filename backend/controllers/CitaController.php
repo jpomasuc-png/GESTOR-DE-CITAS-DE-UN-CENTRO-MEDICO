@@ -236,6 +236,8 @@ final class CitaController
     public function adminReportes(): array
     {
         AuthMiddleware::requireAuth('admin');
-        return $this->citaModel->getReportesAdmin();
+        $fechaInicio = isset($_GET['fecha_inicio']) ? trim((string) $_GET['fecha_inicio']) : null;
+        $fechaFin = isset($_GET['fecha_fin']) ? trim((string) $_GET['fecha_fin']) : null;
+        return $this->citaModel->getReportesAdmin($fechaInicio, $fechaFin);
     }
 }

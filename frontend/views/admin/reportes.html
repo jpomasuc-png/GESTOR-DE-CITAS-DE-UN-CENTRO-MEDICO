@@ -70,7 +70,24 @@
       </header>
 
       <main class="content-area">
-        <h2 class="reports-heading">Reportes</h2>
+        <div class="reports-header">
+          <div>
+            <h2 class="reports-heading">Reportes</h2>
+            <p class="page-subtitle" id="report-period-label">Mostrando histórico completo</p>
+          </div>
+          <form class="report-toolbar" id="report-filter-form">
+            <label class="sr-only" for="report-start">Desde</label>
+            <input type="date" id="report-start" name="fecha_inicio" aria-label="Fecha desde">
+            <label class="sr-only" for="report-end">Hasta</label>
+            <input type="date" id="report-end" name="fecha_fin" aria-label="Fecha hasta">
+            <button type="submit" class="btn-primary btn-sm">Filtrar</button>
+            <button type="button" class="btn-secondary btn-sm" id="report-reset">Limpiar</button>
+            <button type="button" class="btn-secondary btn-sm" id="report-export-csv">Exportar CSV</button>
+            <button type="button" class="btn-secondary btn-sm" id="report-print">Imprimir / PDF</button>
+          </form>
+        </div>
+
+        <div id="report-feedback" class="alert" role="alert" style="display: none;"></div>
 
         <div class="reports-charts">
           <section class="card report-card" aria-labelledby="status-report-title">
@@ -107,6 +124,28 @@
               <h4>Tasa completación</h4>
               <p id="metric-tasa">0%</p>
             </article>
+          </div>
+        </section>
+
+        <section class="card report-doctors-card" aria-labelledby="doctor-report-title">
+          <h3 class="report-card-title" id="doctor-report-title">Rendimiento por médico</h3>
+          <div class="doctors-table-wrap">
+            <table class="report-doctors-table">
+              <thead>
+                <tr>
+                  <th scope="col">Médico</th>
+                  <th scope="col">Especialidad</th>
+                  <th scope="col">Total citas</th>
+                  <th scope="col">Completadas</th>
+                  <th scope="col">Activas</th>
+                  <th scope="col">Canceladas / No asistió</th>
+                  <th scope="col">Completación</th>
+                </tr>
+              </thead>
+              <tbody id="report-doctors-tbody">
+                <tr><td colspan="7" class="doctor-data">Cargando reporte por médico...</td></tr>
+              </tbody>
+            </table>
           </div>
         </section>
       </main>
