@@ -8,9 +8,10 @@ CREATE TRIGGER trg_usuarios_after_insert
 AFTER INSERT ON usuarios
 FOR EACH ROW
 BEGIN
-    INSERT IGNORE INTO notificaciones_config (id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h)
-    VALUES (NEW.id_usuario, 1, 0, 1, 0);
-END //
+    SELECT id_usuario AS usuario_id, FROM usuarios u
+    INNER JOIN notificaciones_config n ON u.id_usuario = n.id_usuario;
+    INSERT INTO notificaciones_config(id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h) VALUES (usuario_id, 1, 1, 0, 0);
+END;
 DELIMITER ;
 
 -- 2. Validar horario medico antes de insertar
