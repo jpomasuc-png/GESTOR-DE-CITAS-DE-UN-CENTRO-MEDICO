@@ -6,7 +6,7 @@
   <title>Panel general - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="admin-dashboard">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -79,22 +79,22 @@
           <section class="metrics-grid">
             <div class="stat-card blue">
               <span class="stat-label">Citas hoy</span>
-              <span class="stat-value">4</span>
+              <span class="stat-value" id="stat-hoy">0</span>
               <span class="stat-sub">Total del día</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Pendientes</span>
-              <span class="stat-value">5</span>
+              <span class="stat-value" id="stat-pendientes">0</span>
               <span class="stat-sub">Por confirmar</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Pacientes</span>
-              <span class="stat-value">3</span>
-              <span class="stat-sub">Activos</span>
+              <span class="stat-value" id="stat-pacientes">0</span>
+              <span class="stat-sub">Registrados</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Canceladas</span>
-              <span class="stat-value">1</span>
+              <span class="stat-value" id="stat-canceladas">0</span>
               <span class="stat-sub">Total general</span>
             </div>
           </section>
@@ -102,65 +102,15 @@
           <div class="metrics-grid">
             <section class="card">
               <div class="card-header">Citas recientes</div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Ana María García</p>
-                  <p class="list-item-meta">Dra. Carmen Ruiz · 2026-09-04 08:30</p>
-                </div>
-                <span class="badge badge-green">Confirmada</span>
-              </div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Ana María García</p>
-                  <p class="list-item-meta">Dr. Alejandro Torres · 2026-09-10 10:00</p>
-                </div>
-                <span class="badge badge-blue">Programada</span>
-              </div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Ana María García</p>
-                  <p class="list-item-meta">Dra. Carmen Ruiz · 2026-08-20 09:00</p>
-                </div>
-                <span class="badge badge-gray">Completada</span>
-              </div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Carlos Huanca</p>
-                  <p class="list-item-meta">Dra. Carmen Ruiz · 2026-09-04 09:00</p>
-                </div>
-                <span class="badge badge-amber">En curso</span>
+              <div id="admin-recent-citas">
+                <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando citas...</p></div></div>
               </div>
             </section>
 
             <section class="card">
               <div class="card-header">Médicos activos</div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Dra. Carmen Ruiz</p>
-                  <p class="list-item-meta">Medicina General</p>
-                </div>
-                <span class="item-date">2 hoy</span>
-              </div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Dr. Alejandro Torres</p>
-                  <p class="list-item-meta">Cardiología</p>
-                </div>
-                <span class="item-date">0 hoy</span>
-              </div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Dra. Lucía Mendoza</p>
-                  <p class="list-item-meta">Pediatría</p>
-                </div>
-                <span class="item-date">0 hoy</span>
-              </div>
-              <div class="list-item">
-                <div class="list-item-body">
-                  <p class="list-item-title">Dr. Fernando Castillo</p>
-                  <p class="list-item-meta">Traumatología</p>
-                </div>
-                <span class="item-date">1 hoy</span>
+              <div id="admin-active-doctors">
+                <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando médicos...</p></div></div>
               </div>
             </section>
           </div>
@@ -169,6 +119,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

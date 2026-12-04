@@ -6,7 +6,7 @@
   <title>Panel - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body>
+<body data-page="medico-dashboard">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -72,29 +72,29 @@
       <main class="content-area">
         <div class="page">
           <div class="page-header">
-            <h2 class="page-title">Hola, Carmen Ruiz</h2>
-            <p class="page-subtitle">Medicina General · Lun–Vie 07:00–14:00</p>
+            <h2 class="page-title" id="doctor-greeting">Hola</h2>
+            <p class="page-subtitle" id="doctor-subtitle">Cargando información...</p>
           </div>
 
           <section class="metrics-grid">
             <div class="stat-card blue">
               <span class="stat-label">Hoy</span>
-              <span class="stat-value">2</span>
+              <span class="stat-value" id="stat-hoy">0</span>
               <span class="stat-sub">Citas programadas</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">En curso</span>
-              <span class="stat-value">1</span>
+              <span class="stat-value" id="stat-curso">0</span>
               <span class="stat-sub">Atendiendo</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Próximas</span>
-              <span class="stat-value">0</span>
+              <span class="stat-value" id="stat-proximas">0</span>
               <span class="stat-sub">Días siguientes</span>
             </div>
             <div class="stat-card">
               <span class="stat-label">Pacientes</span>
-              <span class="stat-value">2</span>
+              <span class="stat-value" id="stat-pacientes">0</span>
               <span class="stat-sub">Total asignados</span>
             </div>
           </section>
@@ -104,21 +104,8 @@
               <span>Agenda de hoy</span>
               <span class="card-header-meta" id="current-date-inline"></span>
             </div>
-            <div class="list-item">
-              <span class="item-date">08:30</span>
-              <div class="list-item-body">
-                <p class="list-item-title">Ana María García</p>
-                <p class="list-item-meta">Control de presión arterial</p>
-              </div>
-              <span class="badge badge-green">Confirmada</span>
-            </div>
-            <div class="list-item">
-              <span class="item-date">09:00</span>
-              <div class="list-item-body">
-                <p class="list-item-title">Carlos Huanca</p>
-                <p class="list-item-meta">Fiebre persistente</p>
-              </div>
-              <span class="badge badge-blue">En curso</span>
+            <div id="doctor-today-list">
+              <div class="list-item"><div class="list-item-body"><p class="list-item-meta">Cargando agenda...</p></div></div>
             </div>
           </section>
         </div>
@@ -126,6 +113,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

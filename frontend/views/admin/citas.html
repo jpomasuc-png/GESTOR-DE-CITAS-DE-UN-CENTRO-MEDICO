@@ -6,7 +6,7 @@
   <title>Citas - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body class="admin-appointments">
+<body class="admin-appointments" data-page="admin-citas">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -79,11 +79,15 @@
               <option value="programada">Programada</option>
               <option value="confirmada">Confirmada</option>
               <option value="en_curso">En curso</option>
+              <option value="reprogramada">Reprogramada</option>
               <option value="completada">Completada</option>
               <option value="cancelada">Cancelada</option>
+              <option value="no_asistio">No asistió</option>
             </select>
           </form>
         </div>
+
+        <div id="admin-citas-feedback" class="alert" role="status" style="display: none;"></div>
 
         <section class="card appointments-card" id="appointment-list" aria-label="Listado de citas">
           <div class="appointments-table-wrap">
@@ -99,52 +103,8 @@
                   <th scope="col">Cambiar estado</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr class="appointment-row" data-estado="confirmada">
-                  <td class="appointment-id">A001</td>
-                  <td class="appointment-patient">Ana María García</td>
-                  <td class="appointment-doctor">Dra. Carmen Ruiz<span>Medicina General</span></td>
-                  <td class="appointment-date">2026-09-04<br>08:30</td>
-                  <td class="appointment-reason" title="Control de presión arterial">Control de presión arterial</td>
-                  <td><span class="badge badge-green" data-status-badge>Confirmada</span></td>
-                  <td><label class="sr-only" for="status-a001">Cambiar estado de la cita A001</label><select id="status-a001" class="appointment-status-select" data-status-select><option value="programada">Programada</option><option value="confirmada" selected>Confirmada</option><option value="en_curso">En curso</option><option value="completada">Completada</option><option value="cancelada">Cancelada</option></select></td>
-                </tr>
-                <tr class="appointment-row" data-estado="programada">
-                  <td class="appointment-id">A002</td>
-                  <td class="appointment-patient">Ana María García</td>
-                  <td class="appointment-doctor">Dr. Alejandro Torres<span>Cardiología</span></td>
-                  <td class="appointment-date">2026-09-10<br>10:00</td>
-                  <td class="appointment-reason">Electrocardiograma</td>
-                  <td><span class="badge badge-blue" data-status-badge>Programada</span></td>
-                  <td><label class="sr-only" for="status-a002">Cambiar estado de la cita A002</label><select id="status-a002" class="appointment-status-select" data-status-select><option value="programada" selected>Programada</option><option value="confirmada">Confirmada</option><option value="en_curso">En curso</option><option value="completada">Completada</option><option value="cancelada">Cancelada</option></select></td>
-                </tr>
-                <tr class="appointment-row" data-estado="completada">
-                  <td class="appointment-id">A003</td>
-                  <td class="appointment-patient">Ana María García</td>
-                  <td class="appointment-doctor">Dra. Carmen Ruiz<span>Medicina General</span></td>
-                  <td class="appointment-date">2026-08-20<br>09:00</td>
-                  <td class="appointment-reason">Consulta de rutina</td>
-                  <td><span class="badge badge-gray" data-status-badge>Completada</span></td>
-                  <td><label class="sr-only" for="status-a003">Cambiar estado de la cita A003</label><select id="status-a003" class="appointment-status-select" data-status-select><option value="programada">Programada</option><option value="confirmada">Confirmada</option><option value="en_curso">En curso</option><option value="completada" selected>Completada</option><option value="cancelada">Cancelada</option></select></td>
-                </tr>
-                <tr class="appointment-row" data-estado="en_curso">
-                  <td class="appointment-id">A004</td>
-                  <td class="appointment-patient">Carlos Huanca</td>
-                  <td class="appointment-doctor">Dra. Carmen Ruiz<span>Medicina General</span></td>
-                  <td class="appointment-date">2026-09-04<br>09:00</td>
-                  <td class="appointment-reason">Fiebre persistente</td>
-                  <td><span class="badge badge-amber" data-status-badge>En curso</span></td>
-                  <td><label class="sr-only" for="status-a004">Cambiar estado de la cita A004</label><select id="status-a004" class="appointment-status-select" data-status-select><option value="programada">Programada</option><option value="confirmada">Confirmada</option><option value="en_curso" selected>En curso</option><option value="completada">Completada</option><option value="cancelada">Cancelada</option></select></td>
-                </tr>
-                <tr class="appointment-row" data-estado="programada">
-                  <td class="appointment-id">A005</td>
-                  <td class="appointment-patient">Beatriz Salazar</td>
-                  <td class="appointment-doctor">Dra. Valentina Ríos<span>Ginecología</span></td>
-                  <td class="appointment-date">2026-09-04<br>11:30</td>
-                  <td class="appointment-reason">Control prenatal</td>
-                  <td><span class="badge badge-blue" data-status-badge>Programada</span></td>
-                  <td><label class="sr-only" for="status-a005">Cambiar estado de la cita A005</label><select id="status-a005" class="appointment-status-select" data-status-select><option value="programada" selected>Programada</option><option value="confirmada">Confirmada</option><option value="en_curso">En curso</option><option value="completada">Completada</option><option value="cancelada">Cancelada</option></select></td>
-                </tr>
+              <tbody id="admin-citas-tbody">
+                <tr><td colspan="7" class="appointment-reason">Cargando citas...</td></tr>
               </tbody>
             </table>
           </div>
@@ -153,6 +113,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>

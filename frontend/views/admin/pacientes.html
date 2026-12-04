@@ -6,7 +6,7 @@
   <title>Pacientes - Centro Salud</title>
   <link rel="stylesheet" href="../../assets/css/style.css">
 </head>
-<body class="admin-patients">
+<body class="admin-patients" data-page="admin-pacientes">
   <div class="app-shell">
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
 
@@ -74,6 +74,8 @@
           <h2>Pacientes registrados</h2>
         </div>
 
+        <div id="admin-patients-feedback" class="alert" role="status" style="display: none;"></div>
+
         <section class="card patients-card" id="patient-list" aria-label="Listado de pacientes">
           <div class="patients-table-wrap">
             <table class="patients-table">
@@ -88,43 +90,8 @@
                   <th scope="col">Acción</th>
                 </tr>
               </thead>
-              <tbody>
-                <tr class="patient-row" data-estado="activo">
-                  <td><div class="patient-cell"><span class="patient-avatar" aria-hidden="true">AM</span><div class="patient-info"><span class="patient-name">Ana María García</span><span class="patient-email">paciente@demo.com</span></div></div></td>
-                  <td class="patient-data">12345678</td>
-                  <td class="patient-data">987-654-321</td>
-                  <td class="patient-data">O+</td>
-                  <td><span class="notification-tag notification-email">Email</span></td>
-                  <td><span class="patient-status">Activo</span></td>
-                  <td><button class="patient-toggle" type="button" aria-label="Desactivar a Ana María García">Desactivar</button></td>
-                </tr>
-                <tr class="patient-row" data-estado="activo">
-                  <td><div class="patient-cell"><span class="patient-avatar" aria-hidden="true">CH</span><div class="patient-info"><span class="patient-name">Carlos Huanca</span><span class="patient-email">carlos@example.com</span></div></div></td>
-                  <td class="patient-data">87654321</td>
-                  <td class="patient-data">976-543-210</td>
-                  <td class="patient-data">A+</td>
-                  <td><span class="notification-tag notification-email">Email</span><span class="notification-tag notification-whatsapp">WA</span></td>
-                  <td><span class="patient-status">Activo</span></td>
-                  <td><button class="patient-toggle" type="button" aria-label="Desactivar a Carlos Huanca">Desactivar</button></td>
-                </tr>
-                <tr class="patient-row" data-estado="activo">
-                  <td><div class="patient-cell"><span class="patient-avatar" aria-hidden="true">BS</span><div class="patient-info"><span class="patient-name">Beatriz Salazar</span><span class="patient-email">beatriz@example.com</span></div></div></td>
-                  <td class="patient-data">23456789</td>
-                  <td class="patient-data">965-432-109</td>
-                  <td class="patient-data">B-</td>
-                  <td><span class="notification-tag notification-whatsapp">WA</span></td>
-                  <td><span class="patient-status">Activo</span></td>
-                  <td><button class="patient-toggle" type="button" aria-label="Desactivar a Beatriz Salazar">Desactivar</button></td>
-                </tr>
-                <tr class="patient-row" data-estado="inactivo">
-                  <td><div class="patient-cell"><span class="patient-avatar" aria-hidden="true">JM</span><div class="patient-info"><span class="patient-name">Jorge Mamani</span><span class="patient-email">jorge@example.com</span></div></div></td>
-                  <td class="patient-data">34567890</td>
-                  <td class="patient-data">954-321-098</td>
-                  <td class="patient-data">AB+</td>
-                  <td><span class="notification-tag notification-email">Email</span></td>
-                  <td><span class="patient-status">Inactivo</span></td>
-                  <td><button class="patient-toggle is-inactive" type="button" aria-label="Activar a Jorge Mamani">Activar</button></td>
-                </tr>
+              <tbody id="admin-patients-tbody">
+                <tr><td colspan="7" class="patient-data">Cargando pacientes...</td></tr>
               </tbody>
             </table>
           </div>
@@ -133,6 +100,7 @@
     </div>
   </div>
 
+  <script src="../../assets/js/api.js"></script>
   <script src="../../assets/js/main.js"></script>
 </body>
 </html>
