@@ -13,9 +13,9 @@ DROP TRIGGER IF EXISTS trg_usuarios_after_insert;
 CREATE TRIGGER trg_usuarios_after_insert ON usuarios
 AFTER INSERT AS
 BEGIN
-	INSERT INTO notificaciones_config(id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h) VALUES (usuario_id, 1, 1, 0, 0);
     SELECT id_usuario AS usuario_id, FROM usuarios u
     INNER JOIN notificaciones_config n ON u.id_usuario = n.id_usuario;
+    INSERT INTO notificaciones_config(id_usuario, notif_email, notif_whatsapp, recordatorio_24h, recordatorio_2h) VALUES (usuario_id, 1, 1, 0, 0);
 END;
 DELIMITER ;
 
