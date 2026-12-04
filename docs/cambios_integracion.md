@@ -9,6 +9,7 @@ Este documento detalla los cambios realizados para conectar la base de datos Mar
 - **Mejora visual profesional sin alterar la estructura:** No se cambió la estructura HTML ni los layouts; se pulió [style.css](../frontend/assets/css/style.css) con tipografía `Plus Jakarta Sans` + `Inter` + `DM Mono`, paleta clínica azul-pizarra más refinada, elevación y sombras suaves en tarjetas y formularios, barra superior translúcida con píldora de fecha, panel de autenticación con profundidad visual y tarjeta elevada, tablas con encabezados y estados más limpios, modales centrados con backdrop desenfocado y barras de reportes con gradientes suaves.
 - **Sin páginas adicionales innecesarias:** Las 19 vistas existentes cubren todos los flujos de **Autenticación**, **Paciente**, **Médico** y **Administrador**. Solo se incorporaron modales nativos `<dialog>` reutilizando el estilo `.doctor-dialog` para reprogramar citas y registrar notas médicas al completar una consulta.
 - **Integración directa con la BD:** Todo el backend consume los procedimientos almacenados (`sp_*`), vistas (`vw_*`) y funciones (`fn_*`) definidos en `database/sistema_citas_completo.sql`, respaldados además por los **5 triggers** integrados desde `database/06_triggers.sql`.
+- **Simplificación del script SQL:** Se reescribieron `database/sistema_citas_completo.sql` y `database/06_triggers.sql` en un estilo más limpio, convencional y fácil de leer/explicar (reduciendo de ~2,367 a ~1,040 líneas) **sin eliminar ninguna tabla, columna, función, procedimiento, vista ni trigger**.
 
 ---
 

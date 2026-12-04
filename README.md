@@ -1,244 +1,139 @@
 # Sistema de Gestión de Citas Médicas
 
-Sistema web para la gestión de citas de un centro de salud (pacientes, médicos y
-administradores), construido sobre PHP, MySQL/MariaDB y JavaScript.
+Aplicación web para la gestión de citas de un centro de salud con módulos para **Pacientes**, **Médicos** y **Administradores**, desarrollada con **PHP 8 (PDO nativo, sin ORM)**, **MySQL/MariaDB** y **HTML, CSS y JavaScript**.
+
+---
 
 ## Estructura del proyecto
 
 ```text
 sistema-gestion-citas/
+├── backend/
+│   ├── config/
+│   │   └── database.php                # Conexión PDO y lectura de .env
+│   ├── controllers/
+│   │   ├── AuthController.php          # Login, registro, sesión y recuperación
+│   │   ├── CitaController.php          # Citas, administración y reportes
+│   │   ├── MedicoController.php        # Panel, agenda, pacientes y horarios
+│   │   └── PacienteController.php      # Panel, perfil y notificaciones
+│   ├── helpers/
+│   │   └── functions.php               # Respuestas JSON y manejo de errores SQL
+│   ├── middlewares/
+│   │   └── AuthMiddleware.php          # Sesiones PHP y control por rol
+│   ├── models/
+│   │   ├── Cita.php
+│   │   ├── Medico.php
+│   │   ├── Paciente.php
+│   │   └── Usuario.php
+│   └── routes/
+│       └── api.php                     # Punto único de endpoints (?action=...)
 ├── database/
-│   ├── sistema_citas_completo.sql      # Instalador único principal (destructivo)
-│   ├── 01_esquema.sql                  # Referencia histórica
-│   ├── 02_funciones.sql                # Funciones
-│   ├── 03_procedimientos.sql           # Referencia histórica
-│   ├── 04_vistas.sql                   # Referencia histórica
-│   ├── 05_transactions.sql             # Pruebas de transacciones
-│   ├── 07_migracion_tokens_recuperacion.sql
-│   ├── 08_usuario_aplicacion.sql       # Usuario MySQL con permisos mínimos
-│   ├── backup/
-│   │   ├── respaldo.ps1
-│   │   └── restaurar.ps1
+│   ├── sistema_citas_completo.sql      # Script completo (tablas, datos, funciones, SP, vistas y triggers)
+│   ├── 06_triggers.sql                 # Script independiente de los 5 triggers
 │   └── tests/
-│       ├── verificar_instalacion.sql
+│       ├── verificar_instalacion.sql   # Verificación de objetos y datos iniciales
 │       ├── pruebas_procedimientos_funciones.sql
 │       ├── pruebas_vistas.sql
-│       ├── ejecutar_pruebas.ps1        # Batería completa aislada
-│       └── pruebas_concurrencia.ps1
-├── backend/                            # API REST
-│   ├── config/                         # Conexión PDO y entorno
-│   ├── controllers/                    # Peticiones y respuestas
-│   ├── models/                         # Acceso a datos
-│   ├── middlewares/                    # Sesión, autenticación y roles
-│   ├── routes/                         # Endpoints
-│   └── helpers/                        # Utilidades y validaciones
-├── frontend/                           # Interfaz de usuario
-│   ├── assets/
-│   ├── views/
-│   │   ├── admin/
-│   │   ├── medico/
-│   │   ├── paciente/
-│   │   └── auth/
-│   └── index.html
+│       └── guia_tests_capturas.md      # Guía detallada de pruebas y capturas de pantalla
 ├── docs/
-│   ├── diccionario_datos.md
-│   ├── diagrama_er.md
-│   ├── inventario_objetos.md
-│   ├── modelo_negocio.md
-│   ├── instalacion.md
-│   ├── seguridad.md
-│   ├── tareas_pendientes_bd.md
-│   └── evidencia_verificacion_20261127.txt
+│   └── cambios_integracion.md          # Registro de integración backend/frontend/BD
+├── frontend/
+│   ├── index.html                      # Redirección al inicio de sesión
+│   ├── assets/
+│   │   ├── css/style.css               # Estilos generales y responsivos
+│   │   └── js/
+│   │       ├── api.js                  # Cliente fetch hacia la API PHP
+│   │       ├── main.js                 # Lógica dinámica de todas las vistas
+│   │       └── password-recovery.js    # Flujo de recuperación de contraseña
+│   └── views/
+│       ├── auth/                       # login, register, forgot-password, reset-password
+│       ├── paciente/                   # dashboard, mis_citas, agendar, notificaciones, perfil
+│       ├── medico/                     # dashboard, agenda, citas, pacientes, perfil
+│       └── admin/                      # dashboard, citas, pacientes, medicos, reportes
+├── .env.example                        # Plantilla de variables de entorno
 └── README.md
 ```
 
+---
+
 ## Requisitos
 
-- MariaDB 10.4 o superior (verificado en 10.4.32 de XAMPP).
-- PHP 8 con PDO MySQL y Composer para el backend.
-- `mysql.exe` y `mysqldump.exe` de XAMPP en `C:\xampp\mysql\bin\`.
+- **XAMPP** con **Apache**, **PHP 8** (extensión `pdo_mysql` habilitada) y **MySQL / MariaDB 10.4+**.
+- Navegador web moderno (Chrome, Edge o Firefox).
+- *(Opcional)* Composer si deseas habilitar el envío real de correos SMTP con PHPMailer para la recuperación de contraseña.
 
-## Instalación de la base de datos
+---
 
-El archivo principal es `database/sistema_citas_completo.sql`. En XAMPP, inicia
-MySQL/MariaDB y ejecuta desde **CMD** en la raíz del proyecto:
+## Instalación y ejecución en XAMPP
 
-```cmd
-C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 < database\sistema_citas_completo.sql
-```
-
-Desde PowerShell (no admite `<` para entrada nativa):
+1. Coloca la carpeta del proyecto en `C:\xampp\htdocs\sistema-gestion-citas`.
+2. Abre el **Panel de Control de XAMPP** e inicia **Apache** y **MySQL**.
+3. Importa la base de datos ejecutando `database/sistema_citas_completo.sql` desde **MySQL Workbench**, **phpMyAdmin** o desde PowerShell:
 
 ```powershell
 & 'C:\xampp\mysql\bin\mysql.exe' -u root --default-character-set=utf8mb4 `
   -e "source C:/xampp/htdocs/sistema-gestion-citas/database/sistema_citas_completo.sql"
 ```
 
-También se puede importar el mismo archivo desde phpMyAdmin. No es necesario
-ejecutar los módulos `01`–`05` para instalar el proyecto.
+> **Nota:** `database/sistema_citas_completo.sql` ejecuta `DROP DATABASE IF EXISTS sistema_citas` y crea la base limpia con datos de prueba vigentes.
 
-> **ADVERTENCIA: este instalador es destructivo.** Ejecuta `DROP DATABASE IF
-> EXISTS sistema_citas` y elimina todos los datos actuales de esa base antes de
-> crearla de nuevo. Solo debe usarse en una instalación limpia o para reiniciar
-> deliberadamente el entorno de demostración; no ejecutarlo en producción.
+4. *(Opcional)* Verifica el archivo `.env` en la raíz del proyecto (si no existe, copia `.env.example` a `.env`). Por defecto usa `DB_HOST=127.0.0.1`, `DB_PORT=3306`, `DB_NAME=sistema_citas`, `DB_USER=root` y `DB_PASSWORD=`.
+5. Abre la aplicación en tu navegador:
 
-Para revisar los conteos de objetos y datos demo:
-
-```cmd
-C:\xampp\mysql\bin\mysql.exe -u root --default-character-set=utf8mb4 -e "source C:/xampp/htdocs/sistema-gestion-citas/database/tests/verificar_instalacion.sql"
+```text
+http://localhost/sistema-gestion-citas/frontend/
 ```
 
-Para una base `sistema_citas` ya existente, `database/07_migracion_tokens_recuperacion.sql`
-crea solo la tabla de tokens si todavía no existe; no aplica el resto de cambios
-del instalador consolidado. Consulta `docs/instalacion.md` para el procedimiento
-completo.
+---
 
-## Script completo
+## Base de datos (`database/sistema_citas_completo.sql`)
 
-`database/sistema_citas_completo.sql` es el entregable único y la fuente de
-verdad. Incluye, en orden:
+Un único script limpio e idempotente que incluye:
 
-1. `DROP`/`CREATE DATABASE` con `utf8mb4` y `utf8mb4_unicode_ci`.
-2. Configuración de sesión (`SET NAMES`, zona horaria, `sql_mode`, FK checks).
-3. 9 tablas con PK, FK, `UNIQUE`, `CHECK`, índices y la columna generada
-   `citas.reserva_activa`.
-4. Datos demo coherentes con fechas relativas a `CURDATE()`.
-5. 5 funciones.
-6. 32 procedimientos almacenados.
-7. 11 vistas.
-8. 5 triggers (consolidados desde `database/06_triggers.sql`).
+- **9 tablas:** `usuarios`, `password_reset_tokens`, `pacientes`, `especialidades`, `medicos`, `horarios_medicos`, `citas`, `notificaciones_config`, `citas_historial`.
+- **5 funciones:** `fn_calcular_edad`, `fn_validar_anticipacion_24h`, `fn_obtener_perfil_paciente_json`, `fn_obtener_perfil_medico_json`, `fn_obtener_tasa_completacion`.
+- **32 procedimientos almacenados:** CRUD y operaciones de negocio para citas, pacientes, médicos, horarios, excepciones, preferencias, reportes y administración.
+- **11 vistas:** agenda de paciente y médico, horarios, disponibilidad, recordatorios (24 h y 2 h), historial de citas, directorio administrativo y reportes.
+- **5 triggers** (también disponibles en `database/06_triggers.sql`):
+  1. `trg_usuarios_after_insert`: crea automáticamente la fila de `notificaciones_config` al registrar un usuario.
+  2. `trg_horarios_before_insert`: valida `hora_inicio < hora_fin` y coherencia entre horario `regular` y `excepcion`.
+  3. `trg_horarios_before_update`: valida el rango horario y tipo al modificar horarios.
+  4. `trg_citas_before_update`: protege citas en estado terminal (`completada`, `cancelada`, `no_asistio`), valida transiciones permitidas y exige 24 h de anticipación al reprogramar fecha/hora.
+  5. `trg_usuarios_before_update`: impide desactivar o cambiar el rol del último administrador activo.
 
-Verificado en MariaDB 10.4.32: **9 tablas, 5 funciones, 32 procedimientos,
-11 vistas, 5 triggers**. La instalación es idempotente: puede ejecutarse dos
-veces seguidas sin errores (la segunda vuelve a crear todo desde cero).
+### Reglas de negocio principales
 
-## Triggers
+- **Estados de cita:** `programada`, `confirmada`, `en_curso`, `reprogramada`, `completada`, `cancelada`, `no_asistio`.
+- **Regla de 24 horas:** se aplica al agendar, reprogramar y cancelar citas (`fn_validar_anticipacion_24h`).
+- **Prevención de doble reserva:** columna generada `citas.reserva_activa` con índice único `uq_citas_reserva_activa (id_medico, fecha, hora, reserva_activa)` y validación de choques de médico y paciente.
+- **Auditoría:** cada cambio de estado se guarda en `citas_historial` desde los procedimientos almacenados.
+- **Baja lógica:** las cuentas se desactivan con `usuarios.activo = 0` sin borrar el historial clínico.
 
-El proyecto define **5 triggers** en `database/06_triggers.sql` (incluidos en `database/sistema_citas_completo.sql`):
+---
 
-- `trg_usuarios_after_insert`: crea automáticamente la fila en `notificaciones_config` para todo usuario nuevo.
-- `trg_horarios_before_insert` y `trg_horarios_before_update`: validan `hora_inicio < hora_fin` y la coherencia entre horarios regulares y excepciones.
-- `trg_citas_before_update`: bloquea modificaciones a citas terminales, valida transiciones de estado permitidas y exige 24 h de anticipación al reprogramar fecha/hora.
-- `trg_usuarios_before_update`: impide desactivar o cambiar el rol del último administrador activo.
+## Funcionalidades implementadas
 
-La doble reserva sigue garantizada con `citas.reserva_activa` + `uq_citas_reserva_activa`, y el historial de estados se registra en los procedimientos almacenados para evitar duplicados.
+- **Autenticación y sesiones:** registro de pacientes, inicio y cierre de sesión con verificación `password_verify` y protección de vistas según rol (`paciente`, `medico`, `admin`).
+- **Módulo Paciente:** resumen de actividad, reserva de citas con cálculo dinámico de horarios libres, reprogramación con modal, cancelación, alertas y preferencias de notificación, y edición de perfil personal/clínico.
+- **Módulo Médico:** panel con métricas, agenda del día, historial de citas, inicio y cierre de consulta con notas médicas, directorio de pacientes atendidos, actualización de datos profesionales, horarios semanales y bloqueo/desbloqueo de fechas.
+- **Módulo Administrador:** panel general, gestión de citas con filtro y cambio de estado validado, activación/desactivación de pacientes y médicos, registro de nuevos médicos con horario inicial, y **Reportes** con gráficos por estado y especialidad, filtro por rango de fechas, tabla de rendimiento por médico, exportación a **CSV** e **Imprimir / PDF**.
 
-## Modelo de negocio
+---
 
-Resumen de las reglas implementadas (detalle en `docs/modelo_negocio.md`):
+## Credenciales de prueba
 
-- **Estados:** `programada`, `confirmada`, `en_curso`, `reprogramada`,
-  `completada`, `cancelada`, `no_asistio`. Los tres últimos son terminales.
-- **Transiciones:** validadas en `sp_admin_cambiar_estado_cita` y
-  `sp_atender_cita_medica`.
-- **Regla de 24 h:** `fn_validar_anticipacion_24h` se aplica al registrar,
-  cancelar y reprogramar.
-- **Reserva:** se valida paciente/médico activos, día y horario regular,
-  excepciones, y choque de médico y de paciente. La clave única es la garantía
-  final ante concurrencia.
-- **Horarios:** regulares por día de la semana y excepciones por fecha; los
-  slots se generan con `duracion_consulta_min`.
-- **Auditoría:** `citas_historial` guarda estado anterior/nuevo, autor, motivo,
-  observación y fecha.
-- **Notificaciones:** solo preferencias; no se almacenan envíos.
-- **Baja de usuarios:** lógica (`usuarios.activo = 0`).
-
-## Recuperación de contraseña
-
-`sp_actualizar_password` acepta el correo de una cuenta activa y el hash de la
-nueva contraseña; rechaza valores vacíos y contraseñas en texto plano. Solo debe
-invocarlo el backend después de validar un enlace de un solo uso. La API guarda
-únicamente el hash SHA-256 del token, lo invalida después de usarlo y genera el
-hash de contraseña con `password_hash()`. Nunca debe exponerse este
-procedimiento directamente al cliente.
-
-El backend requiere PHP 8, Composer y las dependencias del proyecto. Ejecuta
-`composer install` en la raíz y copia `.env.example` a `.env` (`copy .env.example .env`
-en CMD); configura allí los parámetros de MariaDB y SMTP. El enlace de
-restablecimiento usa `APP_BASE_URL` como la URL raíz del proyecto. Sin
-configuración SMTP completa, la API rechaza la solicitud sin revelar si el correo
-pertenece a una cuenta. En producción, usa una URL HTTPS en `APP_BASE_URL`.
-
-## Credenciales de demostración
+Todas las cuentas demo usan la contraseña **`password`**:
 
 | Rol | Correo | Contraseña |
 |---|---|---|
 | Administrador | `admin@clinica.com` | `password` |
-| Médico | `atorres@clinica.com` | `password` |
-| Paciente | `ana@gmail.com` | `password` |
+| Médico | `atorres@clinica.com` *(o `medico@demo.com`, `lmendoza@clinica.com`)* | `password` |
+| Paciente | `ana@gmail.com` *(o `carlos@gmail.com`, `maria@gmail.com`)* | `password` |
 
-Las cuentas demo usan un hash bcrypt de la contraseña indicada. Son credenciales
-públicas para desarrollo local: no reutilizarlas ni desplegarlas en producción.
+---
 
-## Pruebas
+## Pruebas y evidencias
 
-### Batería automatizada aislada (recomendada)
-
-Crea `sistema_citas_test`, instala dos veces para comprobar idempotencia, aplica
-la migración de tokens, ejecuta el verificador y todas las pruebas, y elimina la
-base al finalizar. **No modifica `sistema_citas`.**
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File database/tests/ejecutar_pruebas.ps1
-```
-
-Conserva la base de pruebas con `-KeepDatabase`.
-
-Prueba de concurrencia (dos reservas simultáneas, exactamente una gana):
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File database/tests/pruebas_concurrencia.ps1
-```
-
-### Pruebas manuales
-
-Si prefieres ejecutarlas sobre una base desechable ya instalada, usa `--force`
-porque algunas pruebas provocan errores intencionales:
-
-```bash
-mysql -u root --default-character-set=utf8mb4 < database/tests/verificar_instalacion.sql
-mysql --force -u root --default-character-set=utf8mb4 < database/tests/pruebas_procedimientos_funciones.sql
-mysql -u root --default-character-set=utf8mb4 < database/tests/pruebas_vistas.sql
-mysql --force -u root --default-character-set=utf8mb4 < database/05_transactions.sql
-```
-
-## Usuario de aplicación con permisos mínimos
-
-No uses `root` para la aplicación. Edita y ejecuta
-`database/08_usuario_aplicacion.sql`, y configura `DB_USER`/`DB_PASSWORD` en
-`.env`. El script crea `sistema_citas_app`@`localhost` con `SELECT`/`UPDATE` de
-columnas concretas, acceso a tokens, `SELECT` sobre las vistas y `EXECUTE` sobre
-rutinas; sin DDL ni `FILE`. Detalle en `docs/seguridad.md`.
-
-## Respaldo y restauración
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File database/backup/respaldo.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File database/backup/restaurar.ps1 -File database/backup/salidas/ARCHIVO.sql
-```
-
-El respaldo usa `mysqldump --single-transaction --routines --triggers --events`.
-La restauración es destructiva para las tablas incluidas.
-
-## Documentación
-
-- `docs/diccionario_datos.md`: columnas, tipos, claves y restricciones.
-- `docs/diagrama_er.md`: diagrama entidad-relación (Mermaid).
-- `docs/inventario_objetos.md`: tablas, funciones, procedimientos, vistas y triggers.
-- `docs/modelo_negocio.md`: estados, transiciones, regla de 24 h, horarios y auditoría.
-- `docs/instalacion.md`: instalación, verificación, pruebas, respaldos y problemas.
-- `docs/seguridad.md`: permisos mínimos, secretos, vistas y despliegue.
-- `docs/evidencia_verificacion_20261127.txt`: salida real de verificación y pruebas.
-
-## Estado actual
-
-- Base de datos: esquema, funciones, 32 procedimientos, 11 vistas, recuperación
-  de contraseña, auditoría de citas y pruebas de concurrencia. Sin triggers ni
-  eventos programados.
-- Backend: endpoints de recuperación de contraseña con token de un solo uso y
-  transporte SMTP configurable. El inicio de sesión continúa siendo una
-  simulación de la interfaz y aún no valida credenciales contra el backend.
-- Frontend: vistas estáticas con datos de ejemplo para pacientes, médicos y
-  administradores; falta conectar formularios, filtros y acciones con la API.
-  Los módulos de médico y administrador reutilizan el diseño y la estructura
-  visual del módulo de paciente.
+- **Verificación de instalación:** ejecutar `database/tests/verificar_instalacion.sql` sobre la base recién creada (comprueba los 22 indicadores: 9 tablas, 5 funciones, 32 SP, 11 vistas, 5 triggers y datos iniciales).
+- **Pruebas SQL:** `database/tests/pruebas_vistas.sql` y `database/tests/pruebas_procedimientos_funciones.sql` (usar `--force` en consola porque incluye pruebas de error intencionales).
+- **Guía de tests y capturas de pantalla (Punto 4 de entrega):** consulta [database/tests/guia_tests_capturas.md](database/tests/guia_tests_capturas.md) para seguir el guion completo de pruebas funcionales y documentar cada captura paso a paso.
