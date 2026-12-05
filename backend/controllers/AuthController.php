@@ -115,11 +115,9 @@ final class AuthController
             throw new InvalidArgumentException('Ingresa un correo electrónico válido.');
         }
 
-        if (!class_exists('PHPMailer\\PHPMailer\\PHPMailer')) {
-            throw new RuntimeException('PHPMailer no está instalado (ejecuta composer install).');
-        }
+        $smtp = $this->optionalSmtpConfiguration();
+        $baseUrl = rtrim((string) app_env('APP_BASE_URL', 'http://localhost/sistema-gestion-citas'), '/');
 
-        $smtp = $this->smtpConfiguration();
         $this->database->beginTransaction();
 
         try {
@@ -176,14 +174,26 @@ final class AuthController
             throw new RuntimeException('No se pudo crear el token de recuperación.', 0, $exception);
         }
 
+        $resetUrl = $baseUrl
+            . '/frontend/views/auth/reset-password.html?token='
+            . rawurlencode($token);
+
+        if ($smtp === null) {
+            return [
+                'message' => 'Token generado en la base de datos (modo local sin SMTP). Usa este enlace para restablecer tu contraseña:',
+                'reset_url' => $resetUrl,
+            ];
+        }
+
         try {
-            $this->sendResetEmail($smtp, $account, $token);
+            $this->sendResetEmail($smtp, $account, $resetUrl);
         } catch (Throwable $exception) {
             error_log('Password reset email delivery failed: ' . $exception->getMessage());
             $statement = $this->database->prepare(
                 'DELETE FROM password_reset_tokens WHERE token_hash = ?'
             );
             $statement->execute([$tokenHash]);
+            throw new RuntimeException('No se pudo enviar el correo SMTP. Revisa tus datos en .env.', 0, $exception);
         }
 
         return ['message' => self::GENERIC_REQUEST_MESSAGE];
@@ -195,8 +205,8 @@ final class AuthController
             throw new InvalidArgumentException('El enlace de recuperación no es válido o ya venció.');
         }
 
-        if (strlen($password) < 12 || strlen($password) > 72) {
-            throw new InvalidArgumentException('La contraseña debe tener entre 12 y 72 bytes.');
+        if (strlen($password) < 6 || strlen($password) > 72) {
+            throw new InvalidArgumentException('La contraseña debe tener entre 6 y 72 caracteres.');
         }
 
         $passwordHash = password_hash($password, PASSWORD_DEFAULT);
@@ -248,38 +258,32 @@ final class AuthController
         }
     }
 
-    private function smtpConfiguration(): array
+    private function optionalSmtpConfiguration(): ?array
     {
-        $keys = [
-            'SMTP_HOST',
-            'SMTP_PORT',
-            'SMTP_USER',
-            'SMTP_PASSWORD',
-            'SMTP_ENCRYPTION',
-            'SMTP_FROM_EMAIL',
-            'SMTP_FROM_NAME',
-            'APP_BASE_URL',
-        ];
-        $configuration = [];
+        $host = trim((string) app_env('SMTP_HOST', ''));
+        $user = trim((string) app_env('SMTP_USER', ''));
+        $pass = trim((string) app_env('SMTP_PASSWORD', ''));
+        $fromEmail = trim((string) app_env('SMTP_FROM_EMAIL', ''));
 
-        foreach ($keys as $key) {
-            $value = app_env($key);
-            if ($value === null || trim($value) === '') {
-                throw new RuntimeException('La configuración SMTP no está completa.');
-            }
-            $configuration[$key] = $value;
+        // Si SMTP no esta configurado en .env, se usa el modo local sin envio de correo
+        if ($host === '' && $user === '' && $pass === '' && $fromEmail === '') {
+            return null;
         }
 
-        if (!filter_var($configuration['SMTP_FROM_EMAIL'], FILTER_VALIDATE_EMAIL)
-            || !filter_var($configuration['APP_BASE_URL'], FILTER_VALIDATE_URL)) {
-            throw new RuntimeException('La configuración SMTP o la URL de la aplicación no es válida.');
+        if ($host === '' || $user === '' || $pass === '' || $fromEmail === '') {
+            throw new RuntimeException('La configuración SMTP en .env está incompleta.');
         }
 
-        if (!in_array($configuration['SMTP_ENCRYPTION'], ['tls', 'ssl'], true)) {
+        if (!filter_var($fromEmail, FILTER_VALIDATE_EMAIL)) {
+            throw new RuntimeException('SMTP_FROM_EMAIL no es un correo válido.');
+        }
+
+        $encryption = strtolower(trim((string) app_env('SMTP_ENCRYPTION', 'tls')));
+        if (!in_array($encryption, ['tls', 'ssl'], true)) {
             throw new RuntimeException('SMTP_ENCRYPTION debe ser tls o ssl.');
         }
 
-        $port = filter_var($configuration['SMTP_PORT'], FILTER_VALIDATE_INT, [
+        $port = filter_var(app_env('SMTP_PORT', '587'), FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1, 'max_range' => 65535],
         ]);
         if ($port === false) {
@@ -287,44 +291,122 @@ final class AuthController
         }
 
         return [
-            'host' => $configuration['SMTP_HOST'],
+            'host' => $host,
             'port' => $port,
-            'username' => $configuration['SMTP_USER'],
-            'password' => $configuration['SMTP_PASSWORD'],
-            'encryption' => $configuration['SMTP_ENCRYPTION'],
-            'from_email' => $configuration['SMTP_FROM_EMAIL'],
-            'from_name' => $configuration['SMTP_FROM_NAME'],
-            'base_url' => rtrim($configuration['APP_BASE_URL'], '/'),
+            'username' => $user,
+            'password' => $pass,
+            'encryption' => $encryption,
+            'from_email' => $fromEmail,
+            'from_name' => trim((string) app_env('SMTP_FROM_NAME', 'Centro Salud')) ?: 'Centro Salud',
         ];
     }
 
-    private function sendResetEmail(array $smtp, array $account, string $token): void
+    private function sendResetEmail(array $smtp, array $account, string $url): void
     {
-        $url = $smtp['base_url']
-            . '/frontend/views/auth/reset-password.html?token='
-            . rawurlencode($token);
+        if (class_exists('PHPMailer\\PHPMailer\\PHPMailer')) {
+            $mailerClass = 'PHPMailer\\PHPMailer\\PHPMailer';
+            $mailer = new $mailerClass(true);
+            $mailer->isSMTP();
+            $mailer->Host = $smtp['host'];
+            $mailer->SMTPAuth = true;
+            $mailer->Username = $smtp['username'];
+            $mailer->Password = $smtp['password'];
+            $mailer->Port = $smtp['port'];
+            $mailer->SMTPSecure = $smtp['encryption'] === 'ssl' ? 'ssl' : 'tls';
+            $mailer->CharSet = 'UTF-8';
+            $mailer->setFrom($smtp['from_email'], $smtp['from_name']);
+            $mailer->addAddress($account['email'], $account['nombre']);
+            $mailer->isHTML(true);
+            $mailer->Subject = 'Restablece tu contraseña';
+            $safeName = htmlspecialchars($account['nombre'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $safeUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $mailer->Body = '<p>Hola ' . $safeName . '.</p>'
+                . '<p>Usa el siguiente enlace para elegir una nueva contraseña. '
+                . 'El enlace vence en una hora y solo puede utilizarse una vez.</p>'
+                . '<p><a href="' . $safeUrl . '">Restablecer contraseña</a></p>';
+            $mailer->AltBody = "Restablece tu contraseña con este enlace (vence en una hora):\n" . $url;
+            $mailer->send();
+            return;
+        }
 
-        $mailerClass = 'PHPMailer\\PHPMailer\\PHPMailer';
-        $mailer = new $mailerClass(true);
-        $mailer->isSMTP();
-        $mailer->Host = $smtp['host'];
-        $mailer->SMTPAuth = true;
-        $mailer->Username = $smtp['username'];
-        $mailer->Password = $smtp['password'];
-        $mailer->Port = $smtp['port'];
-        $mailer->SMTPSecure = $smtp['encryption'] === 'ssl' ? 'ssl' : 'tls';
-        $mailer->CharSet = 'UTF-8';
-        $mailer->setFrom($smtp['from_email'], $smtp['from_name']);
-        $mailer->addAddress($account['email'], $account['nombre']);
-        $mailer->isHTML(true);
-        $mailer->Subject = 'Restablece tu contraseña';
-        $safeName = htmlspecialchars($account['nombre'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $safeUrl = htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $mailer->Body = '<p>Hola ' . $safeName . '.</p>'
-            . '<p>Usa el siguiente enlace para elegir una nueva contraseña. '
-            . 'El enlace vence en una hora y solo puede utilizarse una vez.</p>'
-            . '<p><a href="' . $safeUrl . '">Restablecer contraseña</a></p>';
-        $mailer->AltBody = "Restablece tu contraseña con este enlace (vence en una hora):\n" . $url;
-        $mailer->send();
+        $this->sendResetEmailNativeSmtp($smtp, $account, $url);
+    }
+
+    private function sendResetEmailNativeSmtp(array $smtp, array $account, string $url): void
+    {
+        $transport = $smtp['encryption'] === 'ssl'
+            ? 'ssl://' . $smtp['host'] . ':' . $smtp['port']
+            : 'tcp://' . $smtp['host'] . ':' . $smtp['port'];
+
+        $socket = @stream_socket_client($transport, $errno, $errstr, 15);
+        if (!$socket) {
+            throw new RuntimeException("No se pudo conectar al servidor SMTP ({$errno}): {$errstr}");
+        }
+
+        stream_set_timeout($socket, 15);
+
+        $read = static function () use ($socket): string {
+            $response = '';
+            while (($line = fgets($socket, 515)) !== false) {
+                $response .= $line;
+                if (isset($line[3]) && $line[3] === ' ') {
+                    break;
+                }
+            }
+            return $response;
+        };
+
+        $cmd = static function (string $command, array $expectedCodes) use ($socket, $read): void {
+            fwrite($socket, $command . "\r\n");
+            $resp = $read();
+            $code = (int) substr($resp, 0, 3);
+            if (!in_array($code, $expectedCodes, true)) {
+                throw new RuntimeException('Error SMTP: ' . trim($resp));
+            }
+        };
+
+        try {
+            $greeting = $read();
+            if ((int) substr($greeting, 0, 3) !== 220) {
+                throw new RuntimeException('Respuesta SMTP inesperada: ' . trim($greeting));
+            }
+
+            $cmd('EHLO localhost', [250]);
+
+            if ($smtp['encryption'] === 'tls') {
+                $cmd('STARTTLS', [220]);
+                if (!stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                    throw new RuntimeException('No se pudo iniciar cifrado TLS con el servidor SMTP.');
+                }
+                $cmd('EHLO localhost', [250]);
+            }
+
+            $cmd('AUTH LOGIN', [334]);
+            $cmd(base64_encode($smtp['username']), [334]);
+            $cmd(base64_encode($smtp['password']), [235]);
+
+            $cmd('MAIL FROM:<' . $smtp['from_email'] . '>', [250]);
+            $cmd('RCPT TO:<' . $account['email'] . '>', [250, 251]);
+            $cmd('DATA', [354]);
+
+            $subject = '=?UTF-8?B?' . base64_encode('Restablece tu contraseña') . '?=';
+            $fromHeader = '=?UTF-8?B?' . base64_encode($smtp['from_name']) . '?= <' . $smtp['from_email'] . '>';
+            $body = "Hola {$account['nombre']},\r\n\r\n"
+                . "Usa el siguiente enlace para elegir una nueva contraseña (vence en 1 hora y es de un solo uso):\r\n"
+                . "{$url}\r\n";
+
+            $message = "From: {$fromHeader}\r\n"
+                . "To: <{$account['email']}>\r\n"
+                . "Subject: {$subject}\r\n"
+                . "MIME-Version: 1.0\r\n"
+                . "Content-Type: text/plain; charset=UTF-8\r\n"
+                . "Content-Transfer-Encoding: 8bit\r\n\r\n"
+                . $body . "\r\n.";
+
+            $cmd($message, [250]);
+            $cmd('QUIT', [221, 250]);
+        } finally {
+            fclose($socket);
+        }
     }
 }
