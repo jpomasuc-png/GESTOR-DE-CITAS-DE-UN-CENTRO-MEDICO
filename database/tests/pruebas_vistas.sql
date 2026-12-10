@@ -3,8 +3,6 @@ SET NAMES utf8mb4;
 
 -- ====================================================================
 -- PRUEBAS DE VISTAS
--- Requiere: 01_esquema.sql, 02_funciones.sql, 03_procedimientos.sql
---           y 04_vistas.sql
 -- ====================================================================
 
 SET @id_paciente_ana = (

@@ -8,6 +8,8 @@ header('Referrer-Policy: no-referrer');
 
 require_once dirname(__DIR__) . '/config/database.php';
 require_once dirname(__DIR__) . '/helpers/functions.php';
+require_once dirname(__DIR__) . '/helpers/mailer.php';
+require_once dirname(__DIR__) . '/helpers/reminders.php';
 require_once dirname(__DIR__) . '/middlewares/AuthMiddleware.php';
 require_once dirname(__DIR__) . '/models/Usuario.php';
 require_once dirname(__DIR__) . '/models/Paciente.php';
@@ -140,6 +142,8 @@ try {
                 api_response(200, $cita->adminCambiarEstadoUsuario($payload));
             case 'admin-medico-crear':
                 api_response(201, $cita->adminCrearMedico($payload));
+            case 'admin-enviar-recordatorios':
+                api_response(200, $cita->adminEnviarRecordatorios());
 
             default:
                 api_response(404, ['message' => 'La operación solicitada no existe.']);

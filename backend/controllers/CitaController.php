@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 final class CitaController
 {
+    private PDO $db;
     private Cita $citaModel;
     private Medico $medicoModel;
     private Paciente $pacienteModel;
@@ -10,6 +11,7 @@ final class CitaController
 
     public function __construct(PDO $db)
     {
+        $this->db = $db;
         $this->citaModel = new Cita($db);
         $this->medicoModel = new Medico($db);
         $this->pacienteModel = new Paciente($db);
@@ -239,5 +241,11 @@ final class CitaController
         $fechaInicio = isset($_GET['fecha_inicio']) ? trim((string) $_GET['fecha_inicio']) : null;
         $fechaFin = isset($_GET['fecha_fin']) ? trim((string) $_GET['fecha_fin']) : null;
         return $this->citaModel->getReportesAdmin($fechaInicio, $fechaFin);
+    }
+
+    public function adminEnviarRecordatorios(): array
+    {
+        AuthMiddleware::requireAuth('admin');
+        return enviar_recordatorios_proximos($this->db);
     }
 }

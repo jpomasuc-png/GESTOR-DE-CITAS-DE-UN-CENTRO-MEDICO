@@ -1,7 +1,7 @@
 USE sistema_citas;
 SET NAMES utf8mb4;
 
--- Verifica el instalador consolidado en MariaDB 10.4 (incluye los 5 triggers).
+-- Verifica el instalador consolidado en MariaDB 10.4 
 DROP PROCEDURE IF EXISTS sp_verificar_instalacion_temporal;
 
 DELIMITER //

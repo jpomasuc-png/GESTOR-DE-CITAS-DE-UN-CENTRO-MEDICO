@@ -1314,6 +1314,26 @@ document.addEventListener("DOMContentLoaded", () => {
         statusFilter.addEventListener("change", loadCitas);
       }
 
+      const remindersBtn = byId("btn-send-reminders");
+      if (remindersBtn) {
+        remindersBtn.addEventListener("click", async () => {
+          hideAlert(feedback);
+          const originalText = remindersBtn.textContent;
+          remindersBtn.disabled = true;
+          remindersBtn.textContent = "Enviando...";
+          try {
+            const res = await window.API.post("admin-enviar-recordatorios", {});
+            const isOk = !(res.errores && res.errores.length > 0);
+            showAlert(feedback, res.message, isOk);
+          } catch (err) {
+            showAlert(feedback, err.message, false);
+          } finally {
+            remindersBtn.disabled = false;
+            remindersBtn.textContent = originalText;
+          }
+        });
+      }
+
       tbody.addEventListener("change", async (event) => {
         const select = event.target.closest("[data-status-select]");
         if (!select) return;

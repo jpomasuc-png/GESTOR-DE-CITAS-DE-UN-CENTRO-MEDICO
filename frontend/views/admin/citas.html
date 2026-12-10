@@ -72,7 +72,7 @@
       <main class="content-area">
         <div class="appointments-heading">
           <h2>Todas las citas</h2>
-          <form id="appointment-filters">
+          <form id="appointment-filters" style="display: flex; align-items: center; gap: 0.5rem;">
             <label class="sr-only" for="filter-status">Filtrar por estado</label>
             <select id="filter-status" name="estado">
               <option value="">Todos los estados</option>
@@ -84,6 +84,7 @@
               <option value="cancelada">Cancelada</option>
               <option value="no_asistio">No asistió</option>
             </select>
+            <button type="button" id="btn-send-reminders" class="btn-ghost" title="Enviar recordatorios por correo a citas próximas (2 h / 24 h)" style="font-size: 0.8rem; padding: 0.35rem 0.65rem; opacity: 0.72;">Recordatorios</button>
           </form>
         </div>
 

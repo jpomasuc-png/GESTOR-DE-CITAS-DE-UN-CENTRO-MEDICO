@@ -9,7 +9,6 @@ SET NAMES utf8mb4;
 --
 --   mysql --force -u root < database/tests/pruebas_procedimientos_funciones.sql
 --
--- Requiere haber ejecutado 01_esquema.sql, 02_funciones.sql,
 -- Requiere haber instalado database/sistema_citas_completo.sql.
 -- ====================================================================
 
