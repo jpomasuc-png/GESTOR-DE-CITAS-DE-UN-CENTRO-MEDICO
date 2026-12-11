@@ -36,6 +36,7 @@ sistema-gestion-citas/
 │       ├── pruebas_vistas.sql
 │       └── guia_tests_capturas.md      # Guía detallada de pruebas y capturas de pantalla
 ├── docs/
+│   ├── arquitectura.md                 # Arquitectura del sistema, capas y flujos
 │   └── cambios_integracion.md          # Registro de integración backend/frontend/BD
 ├── frontend/
 │   ├── index.html                      # Redirección al inicio de sesión
@@ -137,3 +138,10 @@ Todas las cuentas demo usan la contraseña **`password`**:
 - **Verificación de instalación:** ejecutar `database/tests/verificar_instalacion.sql` sobre la base recién creada (comprueba los 22 indicadores: 9 tablas, 5 funciones, 32 SP, 11 vistas, 5 triggers y datos iniciales).
 - **Pruebas SQL:** `database/tests/pruebas_vistas.sql` y `database/tests/pruebas_procedimientos_funciones.sql` (usar `--force` en consola porque incluye pruebas de error intencionales).
 - **Guía de tests y capturas de pantalla (Punto 4 de entrega):** consulta [database/tests/guia_tests_capturas.md](database/tests/guia_tests_capturas.md) para seguir el guion completo de pruebas funcionales y documentar cada captura paso a paso.
+
+---
+
+## Documentación adicional
+
+- **Arquitectura del proyecto:** consulta [docs/arquitectura.md](docs/arquitectura.md) para el detalle de capas, endpoints, seguridad RBAC, recordatorios y modelo de base de datos.
+- **Registro de integración:** consulta [docs/cambios_integracion.md](docs/cambios_integracion.md) para el resumen de cambios realizados entre backend, frontend y base de datos.
